@@ -54,6 +54,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   // Step 2: Personal Profile
   const [fullName, setFullName] = useState('');
@@ -205,8 +206,17 @@ export default function RegisterPage() {
   };
 
   const handlePhoneChange = (val: string) => {
-    const clean = toEnglishDigits(val).replace(/[^0-9]/g, '');
+    const clean = toEnglishDigits(val).replace(/[^0-9]/g, '').slice(0, 11);
     setPhone(clean);
+    if (!clean) {
+      setPhoneError(null);
+    } else if (!clean.startsWith('0')) {
+      setPhoneError('شماره تماس باید با ۰ شروع شود (مانند 09123456789).');
+    } else if (clean.length !== 11) {
+      setPhoneError('شماره تماس باید دقیقاً ۱۱ رقم باشد.');
+    } else {
+      setPhoneError(null);
+    }
   };
 
   const handleAgeChange = (val: string) => {
@@ -262,8 +272,15 @@ export default function RegisterPage() {
         alert('رمز عبور باید حداقل ۴ کاراکتر باشد.');
         return;
       }
-      if (!phone.trim() || phone.length < 10) {
-        alert('شماره همراه الزامی است (حداقل ۱۰ رقم مانند 09123456789).');
+      const normalizedPhone = toEnglishDigits(phone).trim();
+      if (!/^0\d{10}$/.test(normalizedPhone)) {
+        const msg = !normalizedPhone
+          ? 'وارد کردن شماره همراه الزامی است (۱۱ رقم و با ۰ شروع شود).'
+          : !normalizedPhone.startsWith('0')
+          ? 'شماره همراه باید با ۰ شروع شود (مانند 09123456789).'
+          : 'شماره همراه باید دقیقاً ۱۱ رقم باشد (مانند 09123456789).';
+        setPhoneError(msg);
+        alert(msg);
         return;
       }
     }
@@ -643,18 +660,27 @@ export default function RegisterPage() {
                   {/* Mandatory Phone */}
                   <div>
                     <label className="block text-xs font-bold text-gray-800 mb-1 flex items-center justify-between">
-                      <span>شماره همراه <span className="text-red-500">* (اجباری)</span></span>
+                      <span>شماره همراه <span className="text-red-500">*</span></span>
                       <span className="text-[10px] text-[#C25E38] font-bold">جهت هماهنگی و احراز هویت</span>
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={11}
                       required
                       dir="ltr"
                       value={phone}
                       onChange={(e) => handlePhoneChange(e.target.value)}
                       placeholder="09123456789"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all"
+                      className={`w-full px-3.5 py-2.5 bg-[#FAF7F4] border rounded-xl text-xs font-mono font-bold text-gray-800 outline-none transition-all ${
+                        phoneError
+                          ? 'border-red-300 focus:border-red-500 bg-red-50/30'
+                          : 'border-[#EADFD5] focus:border-[#C25E38] focus:bg-white'
+                      }`}
                     />
+                    {phoneError && (
+                      <span className="text-[10px] text-red-500 mt-1 block font-semibold">{phoneError}</span>
+                    )}
                     <span className="text-[10px] text-gray-500 mt-1 block">
                       شماره تماس شما فقط پس از تأیید دوطرفه میزبانی، با میزبان/مهمان به اشتراک گذاشته می‌شود.
                     </span>
