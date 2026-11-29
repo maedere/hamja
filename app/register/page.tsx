@@ -132,7 +132,8 @@ export default function RegisterPage() {
   };
 
   // Step 4: Bio, Interests & Languages
-  const [bioSnippet, setBioSnippet] = useState('');
+  const [bioHeadline, setBioHeadline] = useState('');
+  const [aboutMe, setAboutMe] = useState('');
   const PRESET_INTERESTS = [
     'سفر و ماجراجویی',
     'عکاسی',
@@ -344,14 +345,16 @@ export default function RegisterPage() {
       target_destination: targetDestination.trim() || undefined,
       target_travel_dates: targetDates.trim() || undefined,
       target_guests_count: parsedTargetGuests || 1,
-      bio_headline: bioSnippet
-        ? bioSnippet.slice(0, 70)
+      bio_headline: bioHeadline.trim()
+        ? bioHeadline.trim()
+        : aboutMe.trim()
+        ? aboutMe.trim().slice(0, 70)
         : selectedRole === 'traveler' && targetDestination
         ? `مشتاق سفر به ${targetDestination} و آشنایی با میزبانان محلی`
         : isHostCapable
         ? `مشتاق میزبانی صمیمانه در ${city || 'شهر من'}`
         : 'علاقه‌مند به سفر و آشنایی با فرهنگ و مردم شهرهای مختلف',
-      about_me: bioSnippet || (targetDestination ? `قصد دارم به ${targetDestination} سفر کنم و خوشحال می‌شوم با میزبانان محلی آشنا شوم.` : ''),
+      about_me: aboutMe.trim() || (targetDestination ? `قصد دارم به ${targetDestination} سفر کنم و خوشحال می‌شوم با میزبانان محلی آشنا شوم.` : ''),
       interests: selectedInterests.length > 0 ? selectedInterests : ['سفر و ماجراجویی', 'عکاسی'],
       languages: selectedLanguages.length > 0 ? selectedLanguages : ['فارسی (مادری)'],
       agreed_to_provide_id: agreeId,
@@ -1129,16 +1132,30 @@ export default function RegisterPage() {
               {currentStep === 4 && (
                 <div className="space-y-4 animate-fade-in">
                   
-                  {/* Bio */}
+                  {/* Bio Headline */}
                   <div>
                     <label className="block text-xs font-bold text-gray-800 mb-1">
-                      درباره خودت یک جمله بنویس (Bio)
+                      تیتر کوتاه بیوگرافی (یک جمله معرفی جذاب)
+                    </label>
+                    <input
+                      type="text"
+                      value={bioHeadline}
+                      onChange={(e) => setBioHeadline(e.target.value)}
+                      placeholder="مثال: عاشق عکاسی از بناهای تاریخی و پیاده‌روی در طبیعت"
+                      className="w-full px-3.5 py-2.5 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all"
+                    />
+                  </div>
+
+                  {/* About Me */}
+                  <div>
+                    <label className="block text-xs font-bold text-gray-800 mb-1">
+                      درباره من (توضیحات مفصل‌تر)
                     </label>
                     <textarea
-                      rows={2}
-                      value={bioSnippet}
-                      onChange={(e) => setBioSnippet(e.target.value)}
-                      placeholder="چند خط از علایق، کار یا حال و هوای خودت بنویس..."
+                      rows={3}
+                      value={aboutMe}
+                      onChange={(e) => setAboutMe(e.target.value)}
+                      placeholder="چند خط درباره سبک زندگی، تجربیات سفر یا میزبانی..."
                       className="w-full p-3 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all leading-relaxed"
                     />
                   </div>
