@@ -25,6 +25,13 @@ import {
   getInteractionCapabilities,
   getSleepingArrangementLabel,
 } from '@/lib/persian-utils';
+import {
+  compareJalaliStrings,
+  formatJalaliString,
+  getTodayJalali,
+  parseJalaliString,
+} from '@/lib/jalali';
+import PersianDatePicker from '@/components/ui/PersianDatePicker';
 
 interface HostingRequestModalProps {
   isOpen: boolean;
@@ -229,6 +236,16 @@ export default function HostingRequestModal({
       return;
     }
 
+    if (!parseJalaliString(startDate) || !parseJalaliString(endDate)) {
+      alert('لطفاً تاریخ شروع و پایان را از تقویم انتخاب فرمایید.');
+      return;
+    }
+
+    if (compareJalaliStrings(endDate, startDate) < 0) {
+      alert('تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.');
+      return;
+    }
+
     if (isOffering && (!hostPhone.trim() || !hostAddress.trim())) {
       alert('لطفاً شماره تماس مستقیم و نشانی دقیق خانه خود را برای اشتراک‌گذاری پس از پذیرش مسافر وارد نمایید.');
       return;
@@ -246,8 +263,8 @@ export default function HostingRequestModal({
         receiver_name: host.full_name,
         receiver_avatar: getAvatarUrl(host.avatar_url),
         receiver_city: host.city,
-        start_date: startDate || '۱۴۰۵/۰۸/۱۰',
-        end_date: endDate || '۱۴۰۵/۰۸/۱۴',
+        start_date: startDate,
+        end_date: endDate,
         guest_count: guestCount,
         message,
         status: 'pending',
@@ -359,36 +376,51 @@ export default function HostingRequestModal({
           )}
 
           {/* Dates Selection */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#C25E38]" />
-                <span>{isOffering ? 'تاریخ پیشنهادی شروع میزبانی' : 'تاریخ ورود'}</span>
-              </label>
-              <input
-                type="text"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                placeholder="۱۴۰۵/۰۷/۱۰"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#C25E38] focus:border-transparent outline-none text-center font-medium"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#C25E38]" />
-                <span>{isOffering ? 'تاریخ پیشنهادی پایان میزبانی' : 'تاریخ خروج'}</span>
-              </label>
-              <input
-                type="text"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                placeholder="۱۴۰۵/۰۷/۱۳"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#C25E38] focus:border-transparent outline-none text-center font-medium"
-                required
-              />
-            </div>
-          </div>
+          {(() => {
+            const todayStr = formatJalaliString(getTodayJalali(), true);
+            return (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#C25E38]" />
+                    <span>{isOffering ? 'تاریخ پیشنهادی شروع میزبانی' : 'تاریخ ورود'}</span>
+                  </label>
+                  <PersianDatePicker
+                    value={startDate}
+                    onChange={(newStart) => {
+                      setStartDate(newStart);
+                      if (newStart && endDate && compareJalaliStrings(endDate, newStart) < 0) {
+                        setEndDate('');
+                      }
+                    }}
+                    minDate={todayStr}
+                    placeholder="انتخاب تاریخ شروع"
+                    align="right"
+                    accent={isOffering ? 'forest' : 'terracotta'}
+                    ariaLabel={isOffering ? 'تاریخ پیشنهادی شروع میزبانی' : 'تاریخ ورود'}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#C25E38]" />
+                    <span>{isOffering ? 'تاریخ پیشنهادی پایان میزبانی' : 'تاریخ خروج'}</span>
+                  </label>
+                  <PersianDatePicker
+                    value={endDate}
+                    onChange={setEndDate}
+                    minDate={startDate || todayStr}
+                    initialViewDate={startDate || todayStr}
+                    placeholder="انتخاب تاریخ پایان"
+                    align="left"
+                    accent={isOffering ? 'forest' : 'terracotta'}
+                    ariaLabel={isOffering ? 'تاریخ پیشنهادی پایان میزبانی' : 'تاریخ خروج'}
+                    required
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Capacity (for Host Offering) OR Guest Count (for Stay Request) */}
           {isOffering ? (

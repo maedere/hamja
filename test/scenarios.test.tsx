@@ -343,10 +343,12 @@ describe('Hambam Multi-User Real-world Scenarios Test Suite', () => {
 
     // Must NOT show traveler-only wording or leak free-text target_travel_dates into date input
     expect(screen.queryByText(/تنها سفر می‌کنم/)).not.toBeInTheDocument();
-    const dateInputs = screen.getAllByPlaceholderText(/۱۴۰۵/);
-    dateInputs.forEach((input) => {
-      expect((input as HTMLInputElement).value).toBe('');
-    });
+    const startInput = screen.getByPlaceholderText('انتخاب تاریخ شروع') as HTMLInputElement;
+    const endInput = screen.getByPlaceholderText('انتخاب تاریخ پایان') as HTMLInputElement;
+    expect(startInput.value).toBe('');
+    expect(endInput.value).toBe('');
+    expect(startInput.readOnly).toBe(true);
+    expect(endInput.readOnly).toBe(true);
   });
 
   it('Scenario 9: Method 1 host_invitation acceptance collects only guest phone and note (no home address)', () => {
@@ -482,5 +484,35 @@ describe('Hambam Multi-User Real-world Scenarios Test Suite', () => {
     expect(story?.host.name).toBe(hostUser.full_name);
     expect(story?.guest.name).toBe(travelerUser.full_name);
     expect(story?.title).toContain(`${travelerUser.full_name} از ${travelerUser.city} مهمان ${hostUser.full_name} در ${hostUser.city} شد`);
+  });
+
+  it('Scenario 12: HostingRequestModal opens read-only PersianDatePicker and prevents free-text typing', () => {
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(travelerUser));
+
+    render(
+      <AuthProvider>
+        <HostingRequestModal
+          isOpen={true}
+          onClose={vi.fn()}
+          host={hostUser}
+          mode="request_stay"
+        />
+      </AuthProvider>
+    );
+
+    const startInput = screen.getByPlaceholderText('انتخاب تاریخ شروع') as HTMLInputElement;
+    const endInput = screen.getByPlaceholderText('انتخاب تاریخ پایان') as HTMLInputElement;
+    expect(startInput.readOnly).toBe(true);
+    expect(endInput.readOnly).toBe(true);
+
+    // Click start date input to open calendar dialog and choose "امروز"
+    fireEvent.click(startInput);
+    const dialog = screen.getByRole('dialog', { name: 'انتخابگر تاریخ شمسی' });
+    expect(dialog).toBeInTheDocument();
+
+    const todayButton = screen.getByRole('button', { name: /امروز/ });
+    fireEvent.click(todayButton);
+
+    expect(startInput.value).toMatch(/^[۰-۹]{4}\/[۰-۹]{2}\/[۰-۹]{2}$/);
   });
 });
