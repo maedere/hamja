@@ -52,7 +52,7 @@ export function jalaliToGregorian(
   jm: number,
   jd: number
 ): { gy: number; gm: number; gd: number } {
-  let y = jy + 1595;
+  const y = jy + 1595;
   let days =
     -355668 +
     365 * y +
