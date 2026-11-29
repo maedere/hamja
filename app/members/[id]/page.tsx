@@ -35,7 +35,12 @@ import {
   MOCK_REVIEWS,
 } from '@/lib/mock-data';
 import { Suspense } from 'react';
-import { getAvatarUrl, toPersianDigits, extractMutualReviews } from '@/lib/persian-utils';
+import {
+  getAvatarUrl,
+  toPersianDigits,
+  extractMutualReviews,
+  getInteractionCapabilities,
+} from '@/lib/persian-utils';
 
 function MemberProfileContent() {
   const router = useRouter();
@@ -44,7 +49,7 @@ function MemberProfileContent() {
   const id = params?.id as string;
 
   const [activeTab, setActiveTab] = useState<'about' | 'home' | 'reviews'>('about');
-  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [requestModalMode, setRequestModalMode] = useState<'request_stay' | 'offer_hosting' | null>(null);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [verifyReason, setVerifyReason] = useState('');
 
@@ -85,6 +90,7 @@ function MemberProfileContent() {
   // Find member in usersList or directly fetched
   const member = fetchedMember || usersList.find((p) => p.id === id);
   const isOwnProfile = !!(currentUser && member && currentUser.id === member.id);
+  const capabilities = getInteractionCapabilities(currentUser, member);
 
   const [dynamicReviews, setDynamicReviews] = useState<Review[]>([]);
   const [dynamicPastHostings, setDynamicPastHostings] = useState<any[]>([]);
@@ -101,18 +107,30 @@ function MemberProfileContent() {
             const pastList: any[] = [];
             data.requests.forEach((req: HostingRequest) => {
               const mutual = extractMutualReviews(req.host_response_note);
-              // 1. If this member was the Host (receiver), then the guest's review is about THIS member!
+              const isInvitation = req.request_type === 'host_invitation';
+
+              const hostId = isInvitation ? req.sender_id : req.receiver_id;
+              const hostName = isInvitation ? req.sender_name : req.receiver_name;
+              const hostCity = isInvitation ? req.sender_city : req.receiver_city;
+              const hostAvatar = isInvitation ? req.sender_avatar : req.receiver_avatar;
+
+              const guestId = isInvitation ? req.receiver_id : req.sender_id;
+              const guestName = isInvitation ? req.receiver_name : req.sender_name;
+              const guestCity = isInvitation ? req.receiver_city : req.sender_city;
+              const guestAvatar = isInvitation ? req.receiver_avatar : req.sender_avatar;
+
+              // 1. If this member was the Host, then the guest's review is about THIS member!
               const isHost =
-                req.receiver_id === id ||
-                (member?.username && req.receiver_id === member.username) ||
-                (member?.id && req.receiver_id === member.id);
+                hostId === id ||
+                (member?.username && hostId === member.username) ||
+                (member?.id && hostId === member.id);
               if (isHost && mutual.guest_review) {
                 list.push({
                   id: `dyn-rev-guest-${req.id}`,
-                  reviewer_name: mutual.guest_review.reviewer_name || req.sender_name,
-                  reviewer_city: mutual.guest_review.reviewer_city || req.sender_city,
+                  reviewer_name: mutual.guest_review.reviewer_name || guestName,
+                  reviewer_city: mutual.guest_review.reviewer_city || guestCity,
                   reviewer_avatar: getAvatarUrl(
-                    mutual.guest_review.reviewer_avatar || req.sender_avatar
+                    mutual.guest_review.reviewer_avatar || guestAvatar
                   ),
                   rating: mutual.guest_review.rating || 5,
                   comment: mutual.guest_review.comment,
@@ -121,18 +139,18 @@ function MemberProfileContent() {
                 });
               }
 
-              // 2. If this member was the Guest (sender), then the host's review is about THIS member!
+              // 2. If this member was the Guest, then the host's review is about THIS member!
               const isGuest =
-                req.sender_id === id ||
-                (member?.username && req.sender_id === member.username) ||
-                (member?.id && req.sender_id === member.id);
+                guestId === id ||
+                (member?.username && guestId === member.username) ||
+                (member?.id && guestId === member.id);
               if (isGuest && mutual.host_review) {
                 list.push({
                   id: `dyn-rev-host-${req.id}`,
-                  reviewer_name: mutual.host_review.reviewer_name || req.receiver_name,
-                  reviewer_city: mutual.host_review.reviewer_city || req.receiver_city,
+                  reviewer_name: mutual.host_review.reviewer_name || hostName,
+                  reviewer_city: mutual.host_review.reviewer_city || hostCity,
                   reviewer_avatar: getAvatarUrl(
-                    mutual.host_review.reviewer_avatar || req.receiver_avatar
+                    mutual.host_review.reviewer_avatar || hostAvatar
                   ),
                   rating: mutual.host_review.rating || 5,
                   comment: mutual.host_review.comment,
@@ -145,8 +163,8 @@ function MemberProfileContent() {
               if (isHost && req.status === 'completed') {
                 pastList.push({
                   id: `past-${req.id}`,
-                  guest_name: req.sender_name,
-                  guest_avatar: getAvatarUrl(req.sender_avatar),
+                  guest_name: guestName,
+                  guest_avatar: getAvatarUrl(guestAvatar),
                   stay_date: toPersianDigits(req.start_date || 'اخیر'),
                   nights_count: req.guest_count || 1,
                   story_snippet:
@@ -172,7 +190,7 @@ function MemberProfileContent() {
     };
   }, [id, member]);
 
-  const handleOpenRequest = () => {
+  const handleOpenRequest = (mode: 'request_stay' | 'offer_hosting') => {
     if (!isLoggedIn) {
       router.push('/register');
       return;
@@ -190,7 +208,15 @@ function MemberProfileContent() {
       }
       return;
     }
-    setShowRequestModal(true);
+    if (mode === 'offer_hosting' && !capabilities.canOfferHosting) {
+      alert(capabilities.incompatibleReason || 'امکان ارسال پیشنهاد میزبانی برای این پروفایل فعال نیست.');
+      return;
+    }
+    if (mode === 'request_stay' && !capabilities.canRequestStay) {
+      alert(capabilities.incompatibleReason || 'امکان ارسال درخواست مهمان شدن برای این پروفایل فعال نیست.');
+      return;
+    }
+    setRequestModalMode(mode);
   };
 
   if (isLoadingMember && !member) {
@@ -310,7 +336,7 @@ function MemberProfileContent() {
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EBF5F1] text-[#1E5647] text-xs font-semibold border border-[#1E5647]/20">
                     <HeartHandshake className="w-3.5 h-3.5" />
-                    آماده میزبانی متقابل
+                    {member.role === 'host' ? 'آماده میزبانی از مسافران' : 'آماده میزبانی متقابل'}
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
@@ -341,32 +367,35 @@ function MemberProfileContent() {
                 &ldquo;{member.bio_headline}&rdquo;
               </p>
 
-              {isTraveler && (member.target_destination || member.target_travel_dates) && (
-                <div className="inline-flex flex-wrap items-center gap-3 p-3 bg-sky-50/80 rounded-2xl border border-sky-100 text-xs text-sky-900 mt-2">
-                  {member.target_destination && (
-                    <span className="flex items-center gap-1 font-semibold">
-                      <Compass className="w-3.5 h-3.5 text-sky-600" />
-                      مقصد سفر: {member.target_destination}
+              {(isTraveler || member.role === 'both') &&
+                (member.target_destination || member.target_travel_dates) && (
+                  <div className="inline-flex flex-wrap items-center gap-3 p-3 bg-sky-50/80 rounded-2xl border border-sky-100 text-xs text-sky-900 mt-2">
+                    {member.target_destination && (
+                      <span className="flex items-center gap-1 font-semibold">
+                        <Compass className="w-3.5 h-3.5 text-sky-600" />
+                        مقصد سفر: {member.target_destination}
+                      </span>
+                    )}
+                    {member.target_travel_dates && (
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5 text-sky-600" />
+                        تاریخ سفر: {member.target_travel_dates}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-1 font-bold bg-white px-2.5 py-0.5 rounded-xl border border-sky-200 text-sky-800 shadow-2xs">
+                      <Users className="w-3.5 h-3.5 text-sky-600" />
+                      مهمان: {toPersianDigits(member.target_guests_count || 1)} نفر
+                      {member.target_guests_count && member.target_guests_count > 1
+                        ? ' (۲ نفر یا بیشتر)'
+                        : ' (تنها)'}
                     </span>
-                  )}
-                  {member.target_travel_dates && (
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-sky-600" />
-                      تاریخ سفر: {member.target_travel_dates}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1 font-bold bg-white px-2.5 py-0.5 rounded-xl border border-sky-200 text-sky-800 shadow-2xs">
-                    <Users className="w-3.5 h-3.5 text-sky-600" />
-                    مهمان: {toPersianDigits(member.target_guests_count || 1)} نفر
-                    {member.target_guests_count && member.target_guests_count > 1 ? ' (۲ نفر یا بیشتر)' : ' (تنها)'}
-                  </span>
-                </div>
-              )}
+                  </div>
+                )}
 
               <div className="pt-2 flex items-center justify-center sm:justify-start gap-4 text-xs text-gray-500">
                 <span>عضو از {member.member_since_year}</span>
                 <span className="w-1 h-1 rounded-full bg-gray-300" />
-                <span>{isTraveler ? 'علاقه‌مند به سفر و میزبانی شدن' : `${member.hosting_count} تجربه میزبانی`}</span>
+                <span>{isTraveler ? 'علاقه‌مند به سفر و مهمان شدن' : `${toPersianDigits(member.hosting_count)} تجربه میزبانی`}</span>
                 {reviews.length > 0 && (
                   <>
                     <span className="w-1 h-1 rounded-full bg-gray-300" />
@@ -383,16 +412,46 @@ function MemberProfileContent() {
           {/* Action Sidebar Card matching Page 2 (Left visually in RTL, 4 cols) */}
           <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-[#EADFD5] shadow-sm flex flex-col justify-between text-right space-y-4">
             <div>
-              <div className={`inline-flex items-center gap-1.5 text-xs font-bold mb-1 ${isOwnProfile ? 'text-amber-800' : isTraveler ? 'text-sky-700' : 'text-[#C25E38]'}`}>
-                {isOwnProfile ? <User className="w-3.5 h-3.5 text-amber-700" /> : isTraveler ? <Compass className="w-3.5 h-3.5 text-sky-600" /> : <Sparkles className="w-3.5 h-3.5" />}
-                <span>{isOwnProfile ? 'پروفایل کاربری شما' : isTraveler ? 'پیشنهاد میزبانی به مسافر' : 'یک سلام، شروع یک دوستی'}</span>
+              <div
+                className={`inline-flex items-center gap-1.5 text-xs font-bold mb-1 ${
+                  isOwnProfile
+                    ? 'text-amber-800'
+                    : capabilities.canOfferHosting && !capabilities.canRequestStay
+                    ? 'text-[#1E5647]'
+                    : !capabilities.canRequestStay && !capabilities.canOfferHosting
+                    ? 'text-gray-600'
+                    : 'text-[#C25E38]'
+                }`}
+              >
+                {isOwnProfile ? (
+                  <User className="w-3.5 h-3.5 text-amber-700" />
+                ) : capabilities.canOfferHosting && !capabilities.canRequestStay ? (
+                  <Compass className="w-3.5 h-3.5 text-[#1E5647]" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isOwnProfile
+                    ? 'پروفایل کاربری شما'
+                    : capabilities.isMutualPair
+                    ? 'میزبانی متقابل و دوستی هم‌بام'
+                    : capabilities.canOfferHosting
+                    ? 'پیشنهاد میزبانی و دعوت به خانه'
+                    : capabilities.canRequestStay
+                    ? 'یک سلام، شروع یک دوستی'
+                    : 'توضیح وضعیت درخواست‌ها'}
+                </span>
               </div>
               <p className="text-xs text-gray-600 leading-relaxed">
                 {isOwnProfile
                   ? 'این صفحه عمومی حساب کاربری شماست که سایر اعضای هم‌بام آن را مشاهده می‌کنند.'
-                  : isTraveler
-                  ? `${member.full_name.split(' ')[0]} قصد سفر به ${member.target_destination || 'شهرهای مختلف'} دارد. می‌توانید او را به خانه خود دعوت کنید!`
-                  : `از سفرت بگو و برای میزبانی متقابل با ${member.full_name.split(' ')[0]} هماهنگ کن.`}
+                  : capabilities.isMutualPair
+                  ? `هر دو عضو امکان میزبانی متقابل دارید؛ می‌توانید از ${member.full_name.split(' ')[0]} درخواست مهمان شدن بدهید یا او را به خانه خود دعوت کنید.`
+                  : capabilities.canOfferHosting
+                  ? `${member.full_name.split(' ')[0]} ${member.target_destination ? `قصد سفر به ${member.target_destination} دارد` : 'علاقه‌مند به سفر و آشنایی با میزبانان است'}. می‌توانید او را به خانه خود دعوت کنید!`
+                  : capabilities.canRequestStay
+                  ? `از سفرت بگو و برای مهمان شدن در خانه ${member.full_name.split(' ')[0]} در ${member.city} هماهنگ کن.`
+                  : capabilities.incompatibleReason}
               </p>
             </div>
 
@@ -409,26 +468,42 @@ function MemberProfileContent() {
                   <span>مدیریت و ویرایش پروفایل من</span>
                 </Link>
               </div>
+            ) : !capabilities.canRequestStay && !capabilities.canOfferHosting ? (
+              <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
+                {capabilities.incompatibleReason}
+              </div>
+            ) : capabilities.isMutualPair ? (
+              <div className="grid grid-cols-1 gap-2.5">
+                <button
+                  onClick={() => handleOpenRequest('request_stay')}
+                  className="w-full py-3 bg-[#C25E38] hover:bg-[#A84E2D] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-lg flex items-center justify-center gap-2 text-sm"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>درخواست مهمان شدن</span>
+                </button>
+                <button
+                  onClick={() => handleOpenRequest('offer_hosting')}
+                  className="w-full py-3 bg-[#1E5647] hover:bg-[#164236] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-lg flex items-center justify-center gap-2 text-sm"
+                >
+                  <HeartHandshake className="w-4 h-4" />
+                  <span>پیشنهاد میزبانی</span>
+                </button>
+              </div>
+            ) : capabilities.canOfferHosting ? (
+              <button
+                onClick={() => handleOpenRequest('offer_hosting')}
+                className="w-full py-3.5 bg-[#1E5647] hover:bg-[#164236] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-lg flex items-center justify-center gap-2 text-sm"
+              >
+                <HeartHandshake className="w-4 h-4" />
+                <span>پیشنهاد میزبانی به {member.full_name.split(' ')[0]} (دعوت به خانه)</span>
+              </button>
             ) : (
               <button
-                onClick={handleOpenRequest}
-                className={`w-full py-3.5 text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-lg flex items-center justify-center gap-2 text-sm ${
-                  isTraveler
-                    ? 'bg-[#1E5647] hover:bg-[#164236]'
-                    : 'bg-[#C25E38] hover:bg-[#A84E2D]'
-                }`}
+                onClick={() => handleOpenRequest('request_stay')}
+                className="w-full py-3.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-lg flex items-center justify-center gap-2 text-sm"
               >
-                {isTraveler ? (
-                  <>
-                    <HeartHandshake className="w-4 h-4" />
-                    <span>پیشنهاد میزبانی به {member.full_name.split(' ')[0]} (دعوت به خانه)</span>
-                  </>
-                ) : (
-                  <>
-                    <MessageSquare className="w-4 h-4" />
-                    <span>درخواست میزبانی / پیام</span>
-                  </>
-                )}
+                <MessageSquare className="w-4 h-4" />
+                <span>درخواست مهمان شدن</span>
               </button>
             )}
 
@@ -559,13 +634,15 @@ function MemberProfileContent() {
                     </h3>
                   </div>
                   {!isOwnProfile ? (
-                    <button
-                      onClick={handleOpenRequest}
-                      className="px-4 py-2 bg-[#1E5647] hover:bg-[#164236] text-white text-xs font-bold rounded-xl shadow transition-colors flex items-center gap-1.5"
-                    >
-                      <HeartHandshake className="w-4 h-4" />
-                      <span>دعوت به خانه و میزبانی</span>
-                    </button>
+                    capabilities.canOfferHosting ? (
+                      <button
+                        onClick={() => handleOpenRequest('offer_hosting')}
+                        className="px-4 py-2 bg-[#1E5647] hover:bg-[#164236] text-white text-xs font-bold rounded-xl shadow transition-colors flex items-center gap-1.5"
+                      >
+                        <HeartHandshake className="w-4 h-4" />
+                        <span>دعوت به خانه و میزبانی</span>
+                      </button>
+                    ) : null
                   ) : (
                     <Link
                       href="/profile"
@@ -881,10 +958,10 @@ function MemberProfileContent() {
 
       {/* Hosting Request Modal */}
       <HostingRequestModal
-        isOpen={showRequestModal}
-        onClose={() => setShowRequestModal(false)}
+        isOpen={requestModalMode !== null}
+        onClose={() => setRequestModalMode(null)}
         host={member}
-        mode={isTraveler ? 'offer_hosting' : 'request_stay'}
+        mode={requestModalMode || 'request_stay'}
       />
 
       {/* Verification Modal for Unverified Users */}

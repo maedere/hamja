@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, XCircle, HeartHandshake, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, XCircle, HeartHandshake } from 'lucide-react';
 import { HostingRequest } from '@/types/database';
-import { toPersianDigits } from '@/lib/persian-utils';
 
 interface DeclineRequestModalProps {
   isOpen: boolean;
@@ -12,11 +11,19 @@ interface DeclineRequestModalProps {
   onConfirm: (requestId: string, reason: string, note?: string) => Promise<void>;
 }
 
-const PRESET_REASONS = [
+const STAY_PRESET_REASONS = [
   'در تاریخ‌های انتخابی در سفر هستم یا در خانه حضور ندارم',
   'ظرفیت اقامت خانه در این تاریخ‌ها تکمیل است',
   'عدم تطابق با شرایط میزبانی خانه (مانند تعداد نفرات، هماهنگی خانواده و...)',
   'مشغله کاری و شخصی و عدم امکان همراهی مناسب در این بازه',
+  'سایر دلایل (توضیح دلخواه)',
+];
+
+const INVITATION_PRESET_REASONS = [
+  'برنامه سفرم تغییر کرده یا در این تاریخ سفر نمی‌کنم',
+  'مقصد یا تاریخ سفرم با زمان پیشنهادی هماهنگ نیست',
+  'اقامتم در این شهر با میزبان دیگری هماهنگ شده است',
+  'شرایط همراهان یا تعداد نفرات با ظرفیت پیشنهادی هماهنگ نیست',
   'سایر دلایل (توضیح دلخواه)',
 ];
 
@@ -26,16 +33,37 @@ export default function DeclineRequestModal({
   request,
   onConfirm,
 }: DeclineRequestModalProps) {
-  const [selectedReason, setSelectedReason] = useState(PRESET_REASONS[0]);
+  const isInvitation = request?.request_type === 'host_invitation';
+  const presetReasons = isInvitation ? INVITATION_PRESET_REASONS : STAY_PRESET_REASONS;
+
+  const [selectedReason, setSelectedReason] = useState(presetReasons[0]);
   const [customReason, setCustomReason] = useState('');
   const [friendlyNote, setFriendlyNote] = useState('ان‌شاءالله در سفرهای بعدی در خدمتتون باشم.');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    const invitation = request.request_type === 'host_invitation';
+    setSelectedReason(invitation ? INVITATION_PRESET_REASONS[0] : STAY_PRESET_REASONS[0]);
+    setCustomReason('');
+    setFriendlyNote(
+      invitation
+        ? 'ممنون از دعوت مهربانانه شما، ان‌شاءالله در سفرهای بعدی افتخار آشنایی داشته باشیم.'
+        : 'ان‌شاءالله در سفرهای بعدی در خدمتتون باشم.'
+    );
+  }, [isOpen, request?.id, request?.request_type]);
 
   if (!isOpen || !request) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const finalReason = selectedReason === 'سایر دلایل (توضیح دلخواه)' ? (customReason.trim() || 'عدم امکان میزبانی در این بازه') : selectedReason;
+    const fallbackReason = isInvitation
+      ? 'عدم هماهنگی برنامه سفر در این بازه'
+      : 'عدم امکان میزبانی در این بازه';
+    const finalReason =
+      selectedReason === 'سایر دلایل (توضیح دلخواه)'
+        ? customReason.trim() || fallbackReason
+        : selectedReason;
 
     setIsSubmitting(true);
     try {
@@ -67,10 +95,14 @@ export default function DeclineRequestModal({
           </div>
           <div>
             <h3 className="text-lg font-bold text-gray-900">
-              رد محترمانه درخواست {request.sender_name}
+              {isInvitation
+                ? `رد محترمانه دعوت میزبانی از ${request.sender_name}`
+                : `رد محترمانه درخواست ${request.sender_name}`}
             </h3>
             <p className="text-xs text-gray-500">
-              لطفاً علت عدم امکان میزبانی را مشخص فرمایید تا به مسافر اطلاع داده شود.
+              {isInvitation
+                ? 'لطفاً علت عدم امکان پذیرش این دعوت را مشخص فرمایید تا به میزبان اطلاع داده شود.'
+                : 'لطفاً علت عدم امکان میزبانی را مشخص فرمایید تا به مسافر اطلاع داده شود.'}
             </p>
           </div>
         </div>
@@ -82,7 +114,7 @@ export default function DeclineRequestModal({
               علت عدم امکان پذیرش:
             </label>
             <div className="space-y-2">
-              {PRESET_REASONS.map((reason) => (
+              {presetReasons.map((reason) => (
                 <label
                   key={reason}
                   className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all text-xs font-medium ${
@@ -115,7 +147,11 @@ export default function DeclineRequestModal({
                 type="text"
                 value={customReason}
                 onChange={(e) => setCustomReason(e.target.value)}
-                placeholder="توضیح کوتاه درباره علت رد درخواست..."
+                placeholder={
+                  isInvitation
+                    ? 'توضیح کوتاه درباره علت عدم پذیرش دعوت...'
+                    : 'توضیح کوتاه درباره علت رد درخواست...'
+                }
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#C25E38] outline-none"
                 required
               />
@@ -125,7 +161,9 @@ export default function DeclineRequestModal({
           {/* Friendly Note */}
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">
-              یادداشت دوستانه برای مسافر (اختیاری):
+              {isInvitation
+                ? 'یادداشت دوستانه برای میزبان (اختیاری):'
+                : 'یادداشت دوستانه برای مسافر (اختیاری):'}
             </label>
             <textarea
               rows={2}
@@ -150,7 +188,13 @@ export default function DeclineRequestModal({
               className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold rounded-2xl shadow transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <XCircle className="w-4 h-4" />
-              <span>{isSubmitting ? 'در حال ثبت...' : 'تایید رد درخواست'}</span>
+              <span>
+                {isSubmitting
+                  ? 'در حال ثبت...'
+                  : isInvitation
+                  ? 'تایید رد دعوت'
+                  : 'تایید رد درخواست'}
+              </span>
             </button>
             <button
               type="button"

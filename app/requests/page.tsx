@@ -22,6 +22,7 @@ import {
   Heart,
   ExternalLink,
   Compass,
+  Bed,
 } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -38,6 +39,7 @@ import {
   extractDeclineReason,
   extractReviewInfo,
   extractMutualReviews,
+  getSleepingArrangementLabel,
   SingleReviewData,
   MutualReviewsData,
 } from '@/lib/persian-utils';
@@ -138,8 +140,27 @@ export default function RequestsPage() {
     phone: string,
     note?: string
   ) => {
-    const addressPayload = JSON.stringify({ address, phone });
-    const notePayload = note || 'پذیرفته شد.';
+    const targetReq = requests.find((r) => r.id === requestId);
+    let addressPayload = JSON.stringify({ address, phone });
+    let notePayload = note || 'پذیرفته شد.';
+
+    if (targetReq?.request_type === 'host_invitation') {
+      let existing: Record<string, any> = {};
+      try {
+        if (targetReq.exact_address_unlocked?.trim().startsWith('{')) {
+          existing = JSON.parse(targetReq.exact_address_unlocked);
+        }
+      } catch {
+        existing = {};
+      }
+      addressPayload = JSON.stringify({
+        ...existing,
+        address: existing.address || address || '',
+        phone: existing.phone || '',
+        guest_phone: phone,
+      });
+      notePayload = note || 'دعوت میزبانی پذیرفته شد.';
+    }
 
     setRequests((prev) =>
       prev.map((req) => {
@@ -227,6 +248,17 @@ export default function RequestsPage() {
   ) => {
     const targetReq = requests.find((r) => r.id === requestId);
     const existingMutual = extractMutualReviews(targetReq?.host_response_note);
+    const isInvitation = targetReq?.request_type === 'host_invitation';
+
+    // For host_invitation: sender = host, receiver = guest
+    // For stay_request: sender = guest, receiver = host
+    const targetUserId = isInvitation
+      ? reviewRole === 'guest'
+        ? targetReq?.sender_id || ''
+        : targetReq?.receiver_id || ''
+      : reviewRole === 'guest'
+      ? targetReq?.receiver_id || ''
+      : targetReq?.sender_id || '';
 
     const singleReview: SingleReviewData = {
       rating,
@@ -236,10 +268,7 @@ export default function RequestsPage() {
       reviewer_name: currentUser?.full_name || 'کاربر هم‌بام',
       reviewer_city: currentUser?.city || 'ایران',
       reviewer_avatar: currentUser?.avatar_url,
-      target_user_id:
-        reviewRole === 'guest'
-          ? targetReq?.receiver_id || ''
-          : targetReq?.sender_id || '',
+      target_user_id: targetUserId,
       completed_at: new Date().toISOString(),
     };
 
@@ -370,19 +399,19 @@ export default function RequestsPage() {
         ) : (
           <>
             {/* Tab switch */}
-            <div className="flex items-center gap-3 border-b border-[#EADFD5] mb-6 pb-1">
+            <div className="flex items-center gap-3 border-b border-[#EADFD5] mb-6 pb-1 overflow-x-auto">
               <button
                 onClick={() => {
                   setActiveTab('sent');
                   setStatusFilter('all');
                 }}
-                className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 shrink-0 ${
                   activeTab === 'sent'
                     ? 'border-[#C25E38] text-[#C25E38]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <span>درخواست‌های ارسالی من (مسافر)</span>
+                <span>درخواست‌ها و دعوت‌های ارسالی من</span>
                 <span className="w-5 h-5 rounded-full bg-[#FBF4F0] text-[#C25E38] text-xs flex items-center justify-center font-bold">
                   {toPersianDigits(sentRequests.length)}
                 </span>
@@ -393,13 +422,13 @@ export default function RequestsPage() {
                   setActiveTab('received');
                   setStatusFilter('all');
                 }}
-                className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 shrink-0 ${
                   activeTab === 'received'
                     ? 'border-[#C25E38] text-[#C25E38]'
                     : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <span>درخواست‌های دریافتی من (میزبان)</span>
+                <span>درخواست‌ها و دعوت‌های دریافتی من</span>
                 <span className="w-5 h-5 rounded-full bg-[#EBF5F1] text-[#1E5647] text-xs flex items-center justify-center font-bold">
                   {toPersianDigits(receivedRequests.length)}
                 </span>
@@ -434,34 +463,86 @@ export default function RequestsPage() {
             <div className="space-y-6 text-right">
               {filteredList.length > 0 ? (
                 filteredList.map((req) => {
-                  const phoneAddress = extractPhoneAndAddress(req.exact_address_unlocked);
+                  const isInvitation = req.request_type === 'host_invitation';
+                  const amISender = activeTab === 'sent';
+                  // For host_invitation: sender = Host, receiver = Guest
+                  // For stay_request: sender = Guest, receiver = Host
+                  const isGuest = isInvitation ? !amISender : amISender;
+                  const amIHost = !isGuest;
+                  const otherName = amISender ? req.receiver_name : req.sender_name;
+                  const otherAvatar = amISender ? req.receiver_avatar : req.sender_avatar;
+                  const otherCity = amISender ? req.receiver_city : req.sender_city;
+
+                  const rawMeta = extractPhoneAndAddress(req.exact_address_unlocked);
+                  const isUnlocked = req.status === 'accepted' || req.status === 'completed';
+                  // SECURITY: Never expose confidential phone or address before acceptance
+                  const unlockedContact = isUnlocked ? rawMeta : { address: '' };
+                  const hostingCity = isInvitation
+                    ? rawMeta.hosting_city || req.sender_city
+                    : req.receiver_city;
+
                   const declineInfo = extractDeclineReason(req.host_response_note);
-                  const reviewInfo = extractReviewInfo(req.host_response_note);
+                  const mutualReviews = extractMutualReviews(req.host_response_note);
+                  const myReview = isGuest ? mutualReviews.guest_review : mutualReviews.host_review;
+                  const otherReview = isGuest ? mutualReviews.host_review : mutualReviews.guest_review;
+                  const hasMyReview = !!myReview;
+                  const hasOtherReview = !!otherReview;
+
+                  // Determine phone to show in the unlocked card
+                  const displayPhone = isGuest
+                    ? unlockedContact.phone
+                    : isInvitation
+                    ? unlockedContact.guest_phone
+                    : unlockedContact.guest_phone || unlockedContact.phone;
+                  const phoneLabel = isGuest
+                    ? 'شماره تماس میزبان:'
+                    : isInvitation || unlockedContact.guest_phone
+                    ? 'شماره تماس مهمان:'
+                    : 'شماره تماس ثبت‌شده شما:';
 
                   return (
                     <div
                       key={req.id}
                       className="bg-white rounded-3xl p-6 border border-[#EADFD5] shadow-sm space-y-5"
                     >
-                      {/* Top Row: User info and Status Badge */}
+                      {/* Top Row: User info, Role/Type Badge and Status Badge */}
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
                         <div className="flex items-center gap-3">
                           <img
-                            src={getAvatarUrl(
-                              activeTab === 'sent' ? req.receiver_avatar : req.sender_avatar
-                            )}
-                            alt={activeTab === 'sent' ? req.receiver_name : req.sender_name}
+                            src={getAvatarUrl(otherAvatar)}
+                            alt={otherName}
                             className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[#EADFD5] bg-[#F4EFEA]"
                           />
                           <div>
+                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                              <span
+                                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                  isInvitation
+                                    ? 'bg-[#EBF5F1] text-[#1E5647] border-[#1E5647]/20'
+                                    : 'bg-[#FBF4F0] text-[#C25E38] border-[#C25E38]/20'
+                                }`}
+                              >
+                                {isInvitation
+                                  ? amIHost
+                                    ? 'دعوت میزبانی ارسالی (شما میزبان هستید)'
+                                    : 'دعوت میزبانی دریافتی (شما مهمان هستید)'
+                                  : isGuest
+                                  ? 'درخواست اقامت ارسالی (شما مهمان هستید)'
+                                  : 'درخواست اقامت دریافتی (شما میزبان هستید)'}
+                              </span>
+                            </div>
                             <h3 className="text-base font-bold text-gray-800">
-                              {activeTab === 'sent'
-                                ? `میزبان: ${req.receiver_name}`
-                                : `مسافر: ${req.sender_name}`}
+                              {amIHost ? `مسافر: ${otherName}` : `میزبان: ${otherName}`}
                             </h3>
                             <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
                               <MapPin className="w-3.5 h-3.5 text-[#C25E38]" />
-                              {activeTab === 'sent' ? req.receiver_city : `از شهر ${req.sender_city}`}
+                              {isInvitation
+                                ? amIHost
+                                  ? `مسافر از شهر ${otherCity} · میزبانی در ${hostingCity}`
+                                  : `میزبان در شهر ${hostingCity}`
+                                : amISender
+                                ? otherCity
+                                : `از شهر ${otherCity}`}
                             </p>
                           </div>
                         </div>
@@ -471,9 +552,9 @@ export default function RequestsPage() {
                           {req.status === 'accepted' && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EBF5F1] text-[#1E5647] text-xs font-bold border border-[#1E5647]/20">
                               <CheckCircle2 className="w-4 h-4" />
-                              {activeTab === 'sent'
+                              {amISender
                                 ? 'پذیرفته‌شده · اطلاعات تماس بازگشایی شد'
-                                : 'تأیید شده توسط شما'}
+                                : 'تأیید شده توسط شما · اطلاعات تماس بازگشایی شد'}
                             </span>
                           )}
                           {req.status === 'completed' && (
@@ -485,13 +566,21 @@ export default function RequestsPage() {
                           {req.status === 'pending' && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200">
                               <Clock className="w-4 h-4" />
-                              {activeTab === 'sent' ? 'در انتظار پاسخ میزبان' : 'در انتظار تصمیم شما'}
+                              {amISender
+                                ? isInvitation
+                                  ? 'در انتظار پاسخ مهمان'
+                                  : 'در انتظار پاسخ میزبان'
+                                : 'در انتظار تصمیم شما'}
                             </span>
                           )}
                           {req.status === 'declined' && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">
                               <XCircle className="w-4 h-4" />
-                              {activeTab === 'sent' ? 'رد شده توسط میزبان' : 'رد شده توسط شما'}
+                              {amISender
+                                ? isInvitation
+                                  ? 'رد شده توسط مهمان'
+                                  : 'رد شده توسط میزبان'
+                                : 'رد شده توسط شما'}
                             </span>
                           )}
                         </div>
@@ -502,235 +591,255 @@ export default function RequestsPage() {
                         <div className="flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-[#C25E38] shrink-0" />
                           <span>
-                            تاریخ سفر: {toPersianDigits(req.start_date)} تا{' '}
-                            {toPersianDigits(req.end_date)}
+                            {isInvitation ? 'تاریخ پیشنهادی اقامت' : 'تاریخ سفر'}:{' '}
+                            {toPersianDigits(req.start_date)} تا {toPersianDigits(req.end_date)}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-[#C25E38] shrink-0" />
-                          <span>تعداد مهمانان: {toPersianDigits(req.guest_count)} نفر</span>
+                          <span>
+                            {isInvitation
+                              ? `ظرفیت پیشنهادی: تا ${toPersianDigits(req.guest_count)} نفر`
+                              : `تعداد مهمانان: ${toPersianDigits(req.guest_count)} نفر`}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-[#C25E38] shrink-0" />
-                          <span>تاریخ ثبت: {formatPersianDate(req.created_at)}</span>
+                          {isInvitation && rawMeta.sleeping_arrangement ? (
+                            <>
+                              <Bed className="w-4 h-4 text-[#1E5647] shrink-0" />
+                              <span>{getSleepingArrangementLabel(rawMeta.sleeping_arrangement)}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="w-4 h-4 text-[#C25E38] shrink-0" />
+                              <span>تاریخ ثبت: {formatPersianDate(req.created_at)}</span>
+                            </>
+                          )}
                         </div>
                       </div>
 
-                      {/* Travel Message */}
+                      {/* Travel / Invitation Message */}
                       <div className="text-xs text-gray-600 bg-gray-50 p-3.5 rounded-2xl border border-gray-100 leading-relaxed">
                         <span className="font-bold text-gray-700 block mb-1">
-                          {activeTab === 'sent' ? 'پیام ارسالی شما:' : 'پیام مسافر:'}
+                          {amISender
+                            ? isInvitation
+                              ? 'پیام دعوت ارسالی شما:'
+                              : 'پیام ارسالی شما:'
+                            : isInvitation
+                            ? 'پیام دعوت میزبان:'
+                            : 'پیام مسافر:'}
                         </span>
                         &ldquo;{req.message}&rdquo;
                       </div>
 
                       {/* CASE 1 & 2: ACCEPTED OR COMPLETED STAY (UNLOCKED CONTACT & MUTUAL REVIEWS) */}
-                      {(req.status === 'accepted' || req.status === 'completed') && (() => {
-                        const mutualReviews = extractMutualReviews(req.host_response_note);
-                        const isGuest = activeTab === 'sent';
-                        const myReview = isGuest ? mutualReviews.guest_review : mutualReviews.host_review;
-                        const otherReview = isGuest ? mutualReviews.host_review : mutualReviews.guest_review;
-                        const otherName = isGuest ? req.receiver_name : req.sender_name;
-                        const hasMyReview = !!myReview;
-                        const hasOtherReview = !!otherReview;
-
-                        return (
-                          <div className="p-5 rounded-2xl bg-[#EBF5F1] border border-[#1E5647]/30 space-y-4 animate-fade-in">
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#1E5647]/15">
-                              <div className="flex items-center gap-2 text-sm font-bold text-[#1E5647]">
-                                <ShieldCheck className="w-5 h-5 text-[#1E5647]" />
-                                <span>
-                                  {isGuest
-                                    ? 'اطلاعات تماس مستقیم و نشانی میزبان بازگشایی شد'
-                                    : 'نشانی و شماره تماس شما با مسافر به اشتراک گذاشته شد'}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-[#1E5647] font-semibold bg-white/70 px-2.5 py-1 rounded-full">
-                                {req.status === 'completed' ? 'اقامت پایان‌یافته' : 'هماهنگی مستقیم'}
+                      {isUnlocked && (
+                        <div className="p-5 rounded-2xl bg-[#EBF5F1] border border-[#1E5647]/30 space-y-4 animate-fade-in">
+                          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#1E5647]/15">
+                            <div className="flex items-center gap-2 text-sm font-bold text-[#1E5647]">
+                              <ShieldCheck className="w-5 h-5 text-[#1E5647]" />
+                              <span>
+                                {isGuest
+                                  ? 'اطلاعات تماس مستقیم و نشانی میزبان بازگشایی شد'
+                                  : isInvitation
+                                  ? 'دعوت میزبانی پذیرفته شد · شماره تماس مهمان در دسترس شماست'
+                                  : 'نشانی و شماره تماس شما با مسافر به اشتراک گذاشته شد'}
                               </span>
                             </div>
+                            <span className="text-[11px] text-[#1E5647] font-semibold bg-white/70 px-2.5 py-1 rounded-full">
+                              {req.status === 'completed' ? 'اقامت پایان‌یافته' : 'هماهنگی مستقیم'}
+                            </span>
+                          </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-800">
-                              {/* Phone Box with Direct Actions */}
-                              {phoneAddress.phone && (
-                                <div className="bg-white p-4 rounded-xl border border-[#1E5647]/20 space-y-2.5">
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-gray-500 font-medium flex items-center gap-1.5">
-                                      <Phone className="w-3.5 h-3.5 text-[#1E5647]" />
-                                      <span>شماره تماس {isGuest ? 'میزبان' : 'مسافر'}:</span>
-                                    </span>
-                                    <span className="text-sm font-black text-gray-900 tracking-wider">
-                                      {phoneAddress.phone}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 pt-1">
-                                    <a
-                                      href={`tel:${phoneAddress.phone.replace(/[^0-9]/g, '')}`}
-                                      className="flex-1 py-2 bg-[#1E5647] hover:bg-[#164337] text-white font-bold rounded-lg text-center transition-colors flex items-center justify-center gap-1 text-[11px]"
-                                    >
-                                      <PhoneCall className="w-3 h-3" />
-                                      <span>تماس تلفنی</span>
-                                    </a>
-                                    <button
-                                      onClick={() => handleCopyPhone(phoneAddress.phone!, req.id)}
-                                      className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors flex items-center gap-1 text-[11px]"
-                                    >
-                                      {copiedId === req.id ? (
-                                        <>
-                                          <Check className="w-3 h-3 text-emerald-600" />
-                                          <span className="text-emerald-700">کپی شد!</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Copy className="w-3 h-3" />
-                                          <span>کپی شماره</span>
-                                        </>
-                                      )}
-                                    </button>
-                                    <a
-                                      href={`sms:${phoneAddress.phone.replace(/[^0-9]/g, '')}`}
-                                      className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors text-[11px]"
-                                    >
-                                      پیامک
-                                    </a>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Address Box */}
-                              <div className="bg-white p-4 rounded-xl border border-[#1E5647]/20 space-y-1.5 flex flex-col justify-center">
-                                <span className="text-gray-500 font-medium flex items-center gap-1.5">
-                                  <Home className="w-3.5 h-3.5 text-[#1E5647]" />
-                                  <span>نشانی دقیق اقامتگاه:</span>
-                                </span>
-                                <p className="font-bold text-gray-900 leading-relaxed text-xs">
-                                  {phoneAddress.address || 'نشانی پس از تماس هماهنگ می‌شود.'}
-                                </p>
-                                {req.host_response_note && !req.host_response_note.startsWith('{') && (
-                                  <p className="text-[11px] text-gray-500 pt-1 border-t border-gray-100 mt-1">
-                                    یادداشت میزبان: &ldquo;{req.host_response_note}&rdquo;
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* MUTUAL REVIEWS SECTION */}
-                            {(hasMyReview || hasOtherReview) && (
-                              <div className="space-y-3 pt-2 border-t border-[#1E5647]/15">
-                                <div className="flex items-center justify-between text-xs font-bold text-[#1E5647]">
-                                  <span className="flex items-center gap-1.5">
-                                    <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
-                                    <span>نظرات و امتیازهای ثبت‌شده برای این اقامت:</span>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-800">
+                            {/* Phone Box with Direct Actions */}
+                            {displayPhone && (
+                              <div className="bg-white p-4 rounded-xl border border-[#1E5647]/20 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-gray-500 font-medium flex items-center gap-1.5">
+                                    <Phone className="w-3.5 h-3.5 text-[#1E5647]" />
+                                    <span>{phoneLabel}</span>
                                   </span>
-                                  {hasMyReview && hasOtherReview && (
-                                    <span className="text-[10px] bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">
-                                      ثبت دوطرفه کامل
-                                    </span>
-                                  )}
+                                  <span className="text-sm font-black text-gray-900 tracking-wider">
+                                    {displayPhone}
+                                  </span>
                                 </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                  {/* My review */}
-                                  {myReview && (
-                                    <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 space-y-1.5">
-                                      <div className="flex items-center justify-between">
-                                        <span className="font-bold text-gray-800 text-[11px]">
-                                          نظر شما درباره {otherName}:
-                                        </span>
-                                        <div className="flex items-center gap-1 text-amber-600 font-black text-xs">
-                                          <span>{toPersianDigits(myReview.rating)}</span>
-                                          <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                                        </div>
-                                      </div>
-                                      <p className="text-gray-700 italic leading-relaxed text-[11px]">
-                                        &ldquo;{myReview.comment}&rdquo;
-                                      </p>
-                                      {myReview.tags && myReview.tags.length > 0 && (
-                                        <div className="flex flex-wrap gap-1 pt-1">
-                                          {myReview.tags.map((t) => (
-                                            <span
-                                              key={t}
-                                              className="text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-100"
-                                            >
-                                              ✓ {t}
-                                            </span>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-
-                                  {/* Other person's review */}
-                                  {otherReview && (
-                                    <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 space-y-1.5">
-                                      <div className="flex items-center justify-between">
-                                        <span className="font-bold text-gray-800 text-[11px]">
-                                          نظر {otherName} درباره شما:
-                                        </span>
-                                        <div className="flex items-center gap-1 text-amber-600 font-black text-xs">
-                                          <span>{toPersianDigits(otherReview.rating)}</span>
-                                          <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                                        </div>
-                                      </div>
-                                      <p className="text-gray-700 italic leading-relaxed text-[11px]">
-                                        &ldquo;{otherReview.comment}&rdquo;
-                                      </p>
-                                      {otherReview.tags && otherReview.tags.length > 0 && (
-                                        <div className="flex flex-wrap gap-1 pt-1">
-                                          {otherReview.tags.map((t) => (
-                                            <span
-                                              key={t}
-                                              className="text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-100"
-                                            >
-                                              ✓ {t}
-                                            </span>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
+                                <div className="flex items-center gap-2 pt-1">
+                                  <a
+                                    href={`tel:${displayPhone.replace(/[^0-9]/g, '')}`}
+                                    className="flex-1 py-2 bg-[#1E5647] hover:bg-[#164337] text-white font-bold rounded-lg text-center transition-colors flex items-center justify-center gap-1 text-[11px]"
+                                  >
+                                    <PhoneCall className="w-3 h-3" />
+                                    <span>تماس تلفنی</span>
+                                  </a>
+                                  <button
+                                    onClick={() => handleCopyPhone(displayPhone, req.id)}
+                                    className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors flex items-center gap-1 text-[11px]"
+                                  >
+                                    {copiedId === req.id ? (
+                                      <>
+                                        <Check className="w-3 h-3 text-emerald-600" />
+                                        <span className="text-emerald-700">کپی شد!</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3 h-3" />
+                                        <span>کپی شماره</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <a
+                                    href={`sms:${displayPhone.replace(/[^0-9]/g, '')}`}
+                                    className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors text-[11px]"
+                                  >
+                                    پیامک
+                                  </a>
                                 </div>
                               </div>
                             )}
 
-                            {/* REVIEW CALL-TO-ACTION (Visible for whoever hasn't reviewed yet!) */}
-                            {!hasMyReview ? (
-                              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white/70 p-3.5 rounded-xl border border-[#1E5647]/20">
-                                <div className="text-xs text-gray-700">
-                                  <span className="font-bold text-gray-900 block">
-                                    {hasOtherReview
-                                      ? `${otherName} نظر و امتیاز خود را ثبت کرد. حالا نوبت شماست!`
-                                      : 'آیا اقامت انجام شد و سفر به پایان رسید؟'}
+                            {/* Address Box */}
+                            <div className="bg-white p-4 rounded-xl border border-[#1E5647]/20 space-y-1.5 flex flex-col justify-center">
+                              <span className="text-gray-500 font-medium flex items-center gap-1.5">
+                                <Home className="w-3.5 h-3.5 text-[#1E5647]" />
+                                <span>
+                                  {amIHost
+                                    ? 'نشانی دقیق اقامتگاه (ارسالی شما برای مهمان):'
+                                    : 'نشانی دقیق اقامتگاه:'}
+                                </span>
+                              </span>
+                              <p className="font-bold text-gray-900 leading-relaxed text-xs">
+                                {unlockedContact.address || 'نشانی پس از تماس هماهنگ می‌شود.'}
+                              </p>
+                              {amIHost && isInvitation && unlockedContact.phone && (
+                                <p className="text-[11px] text-gray-500 pt-1 border-t border-gray-100 mt-1">
+                                  شماره تماس اشتراک‌گذاری‌شده شما با مهمان: {unlockedContact.phone}
+                                </p>
+                              )}
+                              {req.host_response_note && !req.host_response_note.startsWith('{') && (
+                                <p className="text-[11px] text-gray-500 pt-1 border-t border-gray-100 mt-1">
+                                  {isInvitation ? 'یادداشت مهمان:' : 'یادداشت میزبان:'} &ldquo;{req.host_response_note}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* MUTUAL REVIEWS SECTION */}
+                          {(hasMyReview || hasOtherReview) && (
+                            <div className="space-y-3 pt-2 border-t border-[#1E5647]/15">
+                              <div className="flex items-center justify-between text-xs font-bold text-[#1E5647]">
+                                <span className="flex items-center gap-1.5">
+                                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                                  <span>نظرات و امتیازهای ثبت‌شده برای این اقامت:</span>
+                                </span>
+                                {hasMyReview && hasOtherReview && (
+                                  <span className="text-[10px] bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">
+                                    ثبت دوطرفه کامل
                                   </span>
-                                  <span className="text-[11px] text-gray-500">
-                                    با ثبت نظر و امتیاز، تجربه تأییدشده در پروفایل {otherName} ثبت خواهد شد.
-                                  </span>
-                                </div>
-                                <button
-                                  onClick={() =>
-                                    handleOpenReview(req, isGuest ? 'guest' : 'host')
-                                  }
-                                  className="w-full sm:w-auto px-4 py-2.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0"
-                                >
-                                  <Heart className="w-3.5 h-3.5 fill-white" />
-                                  <span>
-                                    {isGuest
-                                      ? 'مهمان شدم (ثبت پایان سفر و امتیازدهی)'
-                                      : 'میزبان شدم (ثبت پایان میزبانی و امتیازدهی)'}
-                                  </span>
-                                </button>
+                                )}
                               </div>
-                            ) : !hasOtherReview ? (
-                              <div className="p-3 bg-white/60 rounded-xl border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between">
-                                <span className="flex items-center gap-1.5 font-medium">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                  <span>شما نظر خود را ثبت کردید. در انتظار ثبت نظر توسط {otherName}...</span>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                {/* My review */}
+                                {myReview && (
+                                  <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-gray-800 text-[11px]">
+                                        نظر شما درباره {otherName}:
+                                      </span>
+                                      <div className="flex items-center gap-1 text-amber-600 font-black text-xs">
+                                        <span>{toPersianDigits(myReview.rating)}</span>
+                                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                                      </div>
+                                    </div>
+                                    <p className="text-gray-700 italic leading-relaxed text-[11px]">
+                                      &ldquo;{myReview.comment}&rdquo;
+                                    </p>
+                                    {myReview.tags && myReview.tags.length > 0 && (
+                                      <div className="flex flex-wrap gap-1 pt-1">
+                                        {myReview.tags.map((t) => (
+                                          <span
+                                            key={t}
+                                            className="text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-100"
+                                          >
+                                            ✓ {t}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Other person's review */}
+                                {otherReview && (
+                                  <div className="bg-white/90 p-3.5 rounded-xl border border-emerald-200 space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-gray-800 text-[11px]">
+                                        نظر {otherName} درباره شما:
+                                      </span>
+                                      <div className="flex items-center gap-1 text-amber-600 font-black text-xs">
+                                        <span>{toPersianDigits(otherReview.rating)}</span>
+                                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                                      </div>
+                                    </div>
+                                    <p className="text-gray-700 italic leading-relaxed text-[11px]">
+                                      &ldquo;{otherReview.comment}&rdquo;
+                                    </p>
+                                    {otherReview.tags && otherReview.tags.length > 0 && (
+                                      <div className="flex flex-wrap gap-1 pt-1">
+                                        {otherReview.tags.map((t) => (
+                                          <span
+                                            key={t}
+                                            className="text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-100"
+                                          >
+                                            ✓ {t}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* REVIEW CALL-TO-ACTION (Visible for whoever hasn't reviewed yet!) */}
+                          {!hasMyReview ? (
+                            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white/70 p-3.5 rounded-xl border border-[#1E5647]/20">
+                              <div className="text-xs text-gray-700">
+                                <span className="font-bold text-gray-900 block">
+                                  {hasOtherReview
+                                    ? `${otherName} نظر و امتیاز خود را ثبت کرد. حالا نوبت شماست!`
+                                    : 'آیا اقامت انجام شد و سفر به پایان رسید؟'}
+                                </span>
+                                <span className="text-[11px] text-gray-500">
+                                  با ثبت نظر و امتیاز، تجربه تأییدشده در پروفایل {otherName} ثبت خواهد شد.
                                 </span>
                               </div>
-                            ) : null}
-                          </div>
-                        );
-                      })()}
+                              <button
+                                onClick={() =>
+                                  handleOpenReview(req, isGuest ? 'guest' : 'host')
+                                }
+                                className="w-full sm:w-auto px-4 py-2.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0"
+                              >
+                                <Heart className="w-3.5 h-3.5 fill-white" />
+                                <span>
+                                  {isGuest
+                                    ? 'مهمان شدم (ثبت پایان سفر و امتیازدهی)'
+                                    : 'میزبان شدم (ثبت پایان میزبانی و امتیازدهی)'}
+                                </span>
+                              </button>
+                            </div>
+                          ) : !hasOtherReview ? (
+                            <div className="p-3 bg-white/60 rounded-xl border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between">
+                              <span className="flex items-center gap-1.5 font-medium">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                <span>شما نظر خود را ثبت کردید. در انتظار ثبت نظر توسط {otherName}...</span>
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
 
                       {/* CASE 3: DECLINED REQUEST WITH REASON & HELPFUL ALTERNATIVES */}
                       {req.status === 'declined' && (
@@ -738,8 +847,12 @@ export default function RequestsPage() {
                           <div className="flex items-center gap-2 font-bold text-rose-800">
                             <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                             <span>
-                              {activeTab === 'sent'
-                                ? 'متأسفانه میزبان امکان پذیرش این درخواست را نداشت.'
+                              {amISender
+                                ? isInvitation
+                                  ? 'متأسفانه مهمان دعوت میزبانی شما را نپذیرفت.'
+                                  : 'متأسفانه میزبان امکان پذیرش این درخواست را نداشت.'
+                                : isInvitation
+                                ? 'این دعوت میزبانی توسط شما رد شد.'
                                 : 'این درخواست توسط شما رد شد.'}
                             </span>
                           </div>
@@ -752,30 +865,41 @@ export default function RequestsPage() {
                             </p>
                             {declineInfo.note && (
                               <p className="text-[11px] text-gray-500">
-                                یادداشت دوستانه میزبان: &ldquo;{declineInfo.note}&rdquo;
+                                {isInvitation ? 'یادداشت دوستانه مهمان:' : 'یادداشت دوستانه میزبان:'}{' '}
+                                &ldquo;{declineInfo.note}&rdquo;
                               </p>
                             )}
                           </div>
 
-                          {/* Encouraging Explore link for Traveler */}
-                          {activeTab === 'sent' && (
+                          {/* Encouraging Explore link for Sender */}
+                          {amISender && (
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 border-t border-rose-200/50">
                               <span className="text-[11px] text-gray-600">
-                                نگران نباشید! میزبانان متعددی در شهر {req.receiver_city} حضور دارند.
+                                {isInvitation
+                                  ? `نگران نباشید! می‌توانید سایر مسافران علاقه‌مند به سفر در ${hostingCity} را ببینید.`
+                                  : `نگران نباشید! میزبانان متعددی در شهر ${req.receiver_city} حضور دارند.`}
                               </span>
                               <Link
-                                href={`/explore?city=${encodeURIComponent(req.receiver_city)}`}
+                                href={
+                                  isInvitation
+                                    ? '/explore'
+                                    : `/explore?city=${encodeURIComponent(req.receiver_city)}`
+                                }
                                 className="px-3.5 py-1.5 bg-white hover:bg-gray-50 text-[#C25E38] border border-[#C25E38]/30 font-bold rounded-xl text-xs transition-colors flex items-center gap-1 shrink-0"
                               >
                                 <Compass className="w-3.5 h-3.5" />
-                                <span>مشاهده سایر میزبانان در {req.receiver_city}</span>
+                                <span>
+                                  {isInvitation
+                                    ? 'مشاهده سایر اعضا و مسافران'
+                                    : `مشاهده سایر میزبانان در ${req.receiver_city}`}
+                                </span>
                               </Link>
                             </div>
                           )}
                         </div>
                       )}
 
-                      {/* CASE 4: PENDING HOST ACTIONS (Only in Received tab) */}
+                      {/* CASE 4: PENDING ACTIONS (Only in Received tab) */}
                       {activeTab === 'received' && req.status === 'pending' && (
                         <div className="flex flex-wrap items-center gap-3 pt-2">
                           <button
@@ -783,7 +907,11 @@ export default function RequestsPage() {
                             className="px-5 py-2.5 bg-[#1E5647] hover:bg-[#164337] text-white text-xs font-bold rounded-xl shadow transition-colors flex items-center gap-1.5"
                           >
                             <CheckCircle2 className="w-4 h-4" />
-                            <span>پذیرش درخواست و اشتراک نشانی و شماره تماس</span>
+                            <span>
+                              {isInvitation
+                                ? 'پذیرش دعوت میزبانی و اشتراک شماره تماس'
+                                : 'پذیرش درخواست و اشتراک نشانی و شماره تماس'}
+                            </span>
                           </button>
 
                           <button
@@ -791,7 +919,11 @@ export default function RequestsPage() {
                             className="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5"
                           >
                             <XCircle className="w-4 h-4" />
-                            <span>رد محترمانه درخواست با ذکر علت</span>
+                            <span>
+                              {isInvitation
+                                ? 'رد محترمانه دعوت با ذکر علت'
+                                : 'رد محترمانه درخواست با ذکر علت'}
+                            </span>
                           </button>
                         </div>
                       )}

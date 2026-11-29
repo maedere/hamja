@@ -4,7 +4,9 @@ import HostingRequestModal from '@/components/modals/HostingRequestModal';
 import AcceptRequestModal from '@/components/modals/AcceptRequestModal';
 import DeclineRequestModal from '@/components/modals/DeclineRequestModal';
 import ReviewExperienceModal from '@/components/modals/ReviewExperienceModal';
+import { parseStoryFromRequest } from '@/components/home/LatestHostingsStories';
 import { AuthProvider } from '@/lib/auth-context';
+import { getInteractionCapabilities } from '@/lib/persian-utils';
 import { UserProfile, HostingRequest } from '@/types/database';
 
 vi.mock('next/navigation', () => ({
@@ -237,5 +239,248 @@ describe('Hambam Multi-User Real-world Scenarios Test Suite', () => {
     expect(screen.getByText('نیاز به تأیید احراز هویت')).toBeInTheDocument();
     expect(screen.getByText(/جهت حفظ امنیت جامعه هم‌بام و اعتماد متقابل اعضا/)).toBeInTheDocument();
     expect(screen.queryByText('ارسال درخواست میزبانی')).not.toBeInTheDocument();
+  });
+
+  it('Scenario 7: Role interaction capabilities enforce the 3x3 matrix accurately', () => {
+    const maryamBoth: UserProfile = {
+      ...hostUser,
+      id: 'user-maryam-both',
+      full_name: 'مریم رضایی',
+      username: 'maryam_both',
+      role: 'both',
+      can_host: true,
+    };
+    const saraBoth: UserProfile = {
+      ...hostUser,
+      id: 'user-sara-both',
+      full_name: 'سارا محمدی',
+      username: 'sara_both',
+      city: 'اصفهان',
+      role: 'both',
+      can_host: true,
+    };
+    const secondHost: UserProfile = { ...hostUser, id: 'host-2', username: 'host_2' };
+    const secondTraveler: UserProfile = { ...travelerUser, id: 'traveler-2', username: 'traveler_2' };
+
+    // both <-> both: can BOTH request stay and offer hosting
+    const bothToBoth = getInteractionCapabilities(maryamBoth, saraBoth);
+    expect(bothToBoth.canRequestStay).toBe(true);
+    expect(bothToBoth.canOfferHosting).toBe(true);
+    expect(bothToBoth.isMutualPair).toBe(true);
+    expect(bothToBoth.incompatibleReason).toBeUndefined();
+
+    // host <-> host: neither allowed
+    const hostToHost = getInteractionCapabilities(hostUser, secondHost);
+    expect(hostToHost.canRequestStay).toBe(false);
+    expect(hostToHost.canOfferHosting).toBe(false);
+    expect(hostToHost.incompatibleReason).toContain('فقط میزبان');
+
+    // traveler <-> traveler: neither allowed
+    const travelerToTraveler = getInteractionCapabilities(travelerUser, secondTraveler);
+    expect(travelerToTraveler.canRequestStay).toBe(false);
+    expect(travelerToTraveler.canOfferHosting).toBe(false);
+    expect(travelerToTraveler.incompatibleReason).toContain('فقط مهمان');
+
+    // host -> both & both -> traveler: only offer_hosting
+    expect(getInteractionCapabilities(hostUser, saraBoth)).toMatchObject({
+      canRequestStay: false,
+      canOfferHosting: true,
+    });
+    expect(getInteractionCapabilities(maryamBoth, travelerUser)).toMatchObject({
+      canRequestStay: false,
+      canOfferHosting: true,
+    });
+
+    // traveler -> both & both -> host: only request_stay
+    expect(getInteractionCapabilities(travelerUser, saraBoth)).toMatchObject({
+      canRequestStay: true,
+      canOfferHosting: false,
+    });
+    expect(getInteractionCapabilities(maryamBoth, hostUser)).toMatchObject({
+      canRequestStay: true,
+      canOfferHosting: false,
+    });
+
+    // self check
+    expect(getInteractionCapabilities(maryamBoth, maryamBoth)).toMatchObject({
+      isSelf: true,
+      canRequestStay: false,
+      canOfferHosting: false,
+    });
+  });
+
+  it('Scenario 8: offer_hosting form captures host capacity, sleeping arrangement, confidential contact, and excludes guest wording', () => {
+    const maryamBoth: UserProfile = {
+      ...hostUser,
+      id: 'user-maryam-offer',
+      full_name: 'مریم رضایی',
+      username: 'maryam_offer',
+      role: 'both',
+      can_host: true,
+      phone: '09120001122',
+    };
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(maryamBoth));
+
+    render(
+      <AuthProvider>
+        <HostingRequestModal
+          isOpen={true}
+          onClose={vi.fn()}
+          host={travelerUser}
+          mode="offer_hosting"
+        />
+      </AuthProvider>
+    );
+
+    // Must show host capacity & sleeping options & Method 1 confidential inputs
+    expect(screen.getByText('ظرفیت قابل پذیرش در خانه شما (نفر)')).toBeInTheDocument();
+    expect(screen.getByText('امکان پذیرش ۱ نفر')).toBeInTheDocument();
+    expect(screen.getByText('امکان پذیرش ۲ نفر')).toBeInTheDocument();
+    expect(screen.getByText('امکان پذیرش ۳ نفر یا بیشتر')).toBeInTheDocument();
+    expect(screen.getByText('شرایط فضای استراحت در خانه شما')).toBeInTheDocument();
+    expect(screen.getByText('شماره تماس مستقیم شما (میزبان)')).toBeInTheDocument();
+    expect(screen.getByText(/نشانی دقیق خانه شما در شهر/)).toBeInTheDocument();
+
+    // Must NOT show traveler-only wording or leak free-text target_travel_dates into date input
+    expect(screen.queryByText(/تنها سفر می‌کنم/)).not.toBeInTheDocument();
+    const dateInputs = screen.getAllByPlaceholderText(/۱۴۰۵/);
+    dateInputs.forEach((input) => {
+      expect((input as HTMLInputElement).value).toBe('');
+    });
+  });
+
+  it('Scenario 9: Method 1 host_invitation acceptance collects only guest phone and note (no home address)', () => {
+    const hostInvitationReq: HostingRequest = {
+      id: 'inv-method1-1',
+      sender_id: hostUser.id,
+      sender_name: hostUser.full_name,
+      sender_city: hostUser.city,
+      receiver_id: travelerUser.id,
+      receiver_name: travelerUser.full_name,
+      receiver_city: travelerUser.city,
+      start_date: '1405/07/10',
+      end_date: '1405/07/13',
+      guest_count: 1,
+      message: 'خوشحال می‌شم در شیراز میزبان شما باشم.',
+      status: 'pending',
+      request_type: 'host_invitation',
+      exact_address_unlocked: JSON.stringify({
+        address: 'شیراز، خیابان ارم، پلاک ۱۲',
+        phone: '09171112233',
+        sleeping_arrangement: 'private_with_bed',
+        hosting_city: 'شیراز',
+      }),
+      created_at: new Date().toISOString(),
+    };
+
+    const handleConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AcceptRequestModal
+        isOpen={true}
+        onClose={vi.fn()}
+        request={hostInvitationReq}
+        currentUser={{ ...travelerUser, phone: '09129998877' }}
+        onConfirm={handleConfirm}
+      />
+    );
+
+    expect(screen.getByText(`پذیرش دعوت میزبانی از ${hostUser.full_name}`)).toBeInTheDocument();
+    expect(screen.getByText('شماره تماس مستقیم شما جهت هماهنگی با میزبان')).toBeInTheDocument();
+    expect(screen.queryByText(/نشانی دقیق خانه یا محل قرار/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('تایید نهایی و پذیرش دعوت میزبانی'));
+    expect(handleConfirm).toHaveBeenCalledWith(
+      hostInvitationReq.id,
+      '',
+      '09129998877',
+      expect.any(String)
+    );
+  });
+
+  it('Scenario 10: Declining a host_invitation uses guest-perspective reasons', () => {
+    const hostInvitationReq: HostingRequest = {
+      ...sampleRequest,
+      id: 'inv-decline-1',
+      sender_id: hostUser.id,
+      sender_name: hostUser.full_name,
+      receiver_id: travelerUser.id,
+      receiver_name: travelerUser.full_name,
+      request_type: 'host_invitation',
+    };
+
+    const handleConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DeclineRequestModal
+        isOpen={true}
+        onClose={vi.fn()}
+        request={hostInvitationReq}
+        onConfirm={handleConfirm}
+      />
+    );
+
+    expect(screen.getByText(`رد محترمانه دعوت میزبانی از ${hostUser.full_name}`)).toBeInTheDocument();
+    expect(screen.getByText('برنامه سفرم تغییر کرده یا در این تاریخ سفر نمی‌کنم')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('تایید رد دعوت'));
+    expect(handleConfirm).toHaveBeenCalledWith(
+      hostInvitationReq.id,
+      'برنامه سفرم تغییر کرده یا در این تاریخ سفر نمی‌کنم',
+      expect.any(String)
+    );
+  });
+
+  it('Scenario 11: ReviewExperienceModal and LatestHostingsStories resolve host/guest accurately on host_invitation', () => {
+    const completedInvitation: HostingRequest = {
+      id: 'inv-completed-1',
+      sender_id: hostUser.id,
+      sender_name: hostUser.full_name,
+      sender_city: hostUser.city,
+      receiver_id: travelerUser.id,
+      receiver_name: travelerUser.full_name,
+      receiver_city: travelerUser.city,
+      start_date: '1405/08/10',
+      end_date: '1405/08/14',
+      guest_count: 1,
+      message: 'دعوت میزبانی در شیراز',
+      status: 'completed',
+      request_type: 'host_invitation',
+      exact_address_unlocked: JSON.stringify({
+        address: 'شیراز، حافظیه',
+        phone: '09171112233',
+        guest_phone: '09129998877',
+        hosting_city: 'شیراز',
+      }),
+      host_response_note: JSON.stringify({
+        type: 'completed_reviews',
+        guest_review: {
+          rating: 5,
+          comment: 'میزبانی فوق‌العاده در شیراز!',
+          reviewer_id: travelerUser.id,
+          reviewer_name: travelerUser.full_name,
+          reviewer_city: travelerUser.city,
+        },
+      }),
+      created_at: new Date().toISOString(),
+    };
+
+    // Guest reviewing Host -> target must be sender (hostUser.full_name), NOT receiver (travelerUser)
+    render(
+      <ReviewExperienceModal
+        isOpen={true}
+        onClose={vi.fn()}
+        request={completedInvitation}
+        reviewerRole="guest"
+        onConfirm={vi.fn()}
+      />
+    );
+    expect(
+      screen.getByText(new RegExp(`مهمان شدم · ثبت تجربه اقامت با ${hostUser.full_name}`))
+    ).toBeInTheDocument();
+
+    // Story parser must place sender as host and receiver as guest
+    const story = parseStoryFromRequest(completedInvitation);
+    expect(story).not.toBeNull();
+    expect(story?.host.name).toBe(hostUser.full_name);
+    expect(story?.guest.name).toBe(travelerUser.full_name);
+    expect(story?.title).toContain(`${travelerUser.full_name} از ${travelerUser.city} مهمان ${hostUser.full_name} در ${hostUser.city} شد`);
   });
 });

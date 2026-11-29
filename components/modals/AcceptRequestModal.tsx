@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, CheckCircle2, ShieldCheck, Phone, MapPin, MessageSquare, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, CheckCircle2, ShieldCheck, Phone, MapPin, MessageSquare } from 'lucide-react';
 import { HostingRequest, UserProfile } from '@/types/database';
-import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
+import { toPersianDigits } from '@/lib/persian-utils';
 
 interface AcceptRequestModalProps {
   isOpen: boolean;
@@ -13,6 +13,11 @@ interface AcceptRequestModalProps {
   onConfirm: (requestId: string, address: string, phone: string, note?: string) => Promise<void>;
 }
 
+const DEFAULT_HOST_NOTE =
+  'سلام و درود! قدمتون روی چشم. خوشحال می‌شم در این سفر میزبان شما باشم. لطفاً جهت هماهنگی ساعت رسیدن تماس بگیرید.';
+const DEFAULT_GUEST_NOTE =
+  'سلام و سپاس از دعوت گرم شما! با کمال میل دعوت میزبانی‌تان را می‌پذیرم و برای هماهنگی زمان رسیدن تماس می‌گیرم.';
+
 export default function AcceptRequestModal({
   isOpen,
   onClose,
@@ -20,28 +25,55 @@ export default function AcceptRequestModal({
   currentUser,
   onConfirm,
 }: AcceptRequestModalProps) {
-  const [address, setAddress] = useState(
-    currentUser?.city
-      ? `${currentUser.city}، خیابان اصلی، پلاک ۱۰ (نشانی برای مسافر ارسال می‌شود)`
-      : 'تهران، خیابان ولیعصر، بالاتر از پارک ساعی، کوچه گلستان، پلاک ۵'
-  );
+  const defaultAddress = currentUser?.city
+    ? `${currentUser.city}، خیابان اصلی، پلاک ۱۰ (نشانی برای مسافر ارسال می‌شود)`
+    : 'تهران، خیابان ولیعصر، بالاتر از پارک ساعی، کوچه گلستان، پلاک ۵';
+
+  const [address, setAddress] = useState(defaultAddress);
   const [phone, setPhone] = useState(currentUser?.phone || '۰۹۱۲۳۴۵۶۷۸۹');
-  const [note, setNote] = useState(
-    'سلام و درود! قدمتون روی چشم. خوشحال می‌شم در این سفر میزبان شما باشم. لطفاً جهت هماهنگی ساعت رسیدن تماس بگیرید.'
-  );
+  const [note, setNote] = useState(DEFAULT_HOST_NOTE);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isInvitation = request?.request_type === 'host_invitation';
+
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    setPhone(currentUser?.phone || '۰۹۱۲۳۴۵۶۷۸۹');
+    if (request.request_type === 'host_invitation') {
+      setNote(DEFAULT_GUEST_NOTE);
+      setAddress('');
+    } else {
+      setNote(DEFAULT_HOST_NOTE);
+      setAddress(
+        currentUser?.city
+          ? `${currentUser.city}، خیابان اصلی، پلاک ۱۰ (نشانی برای مسافر ارسال می‌شود)`
+          : 'تهران، خیابان ولیعصر، بالاتر از پارک ساعی، کوچه گلستان، پلاک ۵'
+      );
+    }
+  }, [isOpen, request?.id, request?.request_type, currentUser?.city, currentUser?.phone]);
 
   if (!isOpen || !request) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address.trim() || !phone.trim()) {
+    if (isInvitation) {
+      if (!phone.trim()) {
+        alert('لطفاً شماره تماس مستقیم خود را جهت هماهنگی با میزبان وارد فرمایید.');
+        return;
+      }
+    } else if (!address.trim() || !phone.trim()) {
       alert('لطفاً نشانی اقامتگاه و شماره تماس را وارد فرمایید.');
       return;
     }
+
     setIsSubmitting(true);
     try {
-      await onConfirm(request.id, address.trim(), phone.trim(), note.trim());
+      await onConfirm(
+        request.id,
+        isInvitation ? '' : address.trim(),
+        phone.trim(),
+        note.trim()
+      );
       onClose();
     } catch (err: any) {
       alert(err.message || 'خطا در تایید درخواست.');
@@ -69,10 +101,14 @@ export default function AcceptRequestModal({
           </div>
           <div>
             <h3 className="text-lg font-bold text-gray-900">
-              پذیرش درخواست {request.sender_name}
+              {isInvitation
+                ? `پذیرش دعوت میزبانی از ${request.sender_name}`
+                : `پذیرش درخواست ${request.sender_name}`}
             </h3>
             <p className="text-xs text-gray-500">
-              اقامت پیشنهادی: {toPersianDigits(request.start_date)} تا {toPersianDigits(request.end_date)} ({toPersianDigits(request.guest_count)} نفر)
+              {isInvitation
+                ? `اقامت در ${request.sender_city} · ${toPersianDigits(request.start_date)} تا ${toPersianDigits(request.end_date)} (ظرفیت تا ${toPersianDigits(request.guest_count)} نفر)`
+                : `اقامت پیشنهادی: ${toPersianDigits(request.start_date)} تا ${toPersianDigits(request.end_date)} (${toPersianDigits(request.guest_count)} نفر)`}
             </p>
           </div>
         </div>
@@ -82,7 +118,15 @@ export default function AcceptRequestModal({
           <div className="p-3.5 rounded-2xl bg-[#EBF5F1]/80 border border-[#1E5647]/20 text-[11px] text-gray-700 flex items-start gap-2.5 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-[#1E5647] shrink-0 mt-0.5" />
             <span>
-              شماره تماس و نشانی شما تنها پس از تایید در دسترس <strong>{request.sender_name}</strong> قرار خواهد گرفت و برای عموم نمایش داده نمی‌شود.
+              {isInvitation ? (
+                <>
+                  پس از تایید شما، نشانی دقیق خانه و شماره تماس میزبان (<strong>{request.sender_name}</strong>) برای شما بازگشایی می‌شود و شماره تماس شما نیز جهت هماهنگی در اختیار میزبان قرار می‌گیرد.
+                </>
+              ) : (
+                <>
+                  شماره تماس و نشانی شما تنها پس از تایید در دسترس <strong>{request.sender_name}</strong> قرار خواهد گرفت و برای عموم نمایش داده نمی‌شود.
+                </>
+              )}
             </span>
           </div>
 
@@ -90,7 +134,11 @@ export default function AcceptRequestModal({
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
               <Phone className="w-3.5 h-3.5 text-[#1E5647]" />
-              <span>شماره تماس مستقیم شما جهت هماهنگی مسافر</span>
+              <span>
+                {isInvitation
+                  ? 'شماره تماس مستقیم شما جهت هماهنگی با میزبان'
+                  : 'شماره تماس مستقیم شما جهت هماهنگی مسافر'}
+              </span>
             </label>
             <input
               type="text"
@@ -101,36 +149,50 @@ export default function AcceptRequestModal({
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1E5647] focus:border-transparent outline-none text-right font-medium"
               required
             />
-            <p className="text-[10px] text-gray-400 mt-1">مسافر می‌تواند با این شماره با شما تماس بگیرد یا پیام بفرستد.</p>
+            <p className="text-[10px] text-gray-400 mt-1">
+              {isInvitation
+                ? 'میزبان می‌تواند با این شماره جهت هماهنگی ساعت رسیدن با شما تماس بگیرد.'
+                : 'مسافر می‌تواند با این شماره با شما تماس بگیرد یا پیام بفرستد.'}
+            </p>
           </div>
 
-          {/* Address Field */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#1E5647]" />
-              <span>نشانی دقیق خانه یا محل قرار در شهر {currentUser?.city || request.receiver_city}</span>
-            </label>
-            <textarea
-              rows={2}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="نشانی پستی دقیق، کوچه، پلاک و راهنمای دسترسی..."
-              className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1E5647] focus:border-transparent outline-none leading-relaxed"
-              required
-            />
-          </div>
+          {/* Address Field (Only when Host accepts a Stay Request) */}
+          {!isInvitation && (
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#1E5647]" />
+                <span>نشانی دقیق خانه یا محل قرار در شهر {currentUser?.city || request.receiver_city}</span>
+              </label>
+              <textarea
+                rows={2}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="نشانی پستی دقیق، کوچه، پلاک و راهنمای دسترسی..."
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1E5647] focus:border-transparent outline-none leading-relaxed"
+                required
+              />
+            </div>
+          )}
 
-          {/* Host Welcome Note */}
+          {/* Welcome / Reply Note */}
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
               <MessageSquare className="w-3.5 h-3.5 text-[#1E5647]" />
-              <span>پیام خوش‌آمدگویی یا راهنمایی برای مسافر</span>
+              <span>
+                {isInvitation
+                  ? 'پیام هماهنگی برای میزبان (اختیاری)'
+                  : 'پیام خوش‌آمدگویی یا راهنمایی برای مسافر'}
+              </span>
             </label>
             <textarea
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="پیامی دوستانه برای زمان رسیدن، همراه داشتن مدارک یا هر نکته ضروری..."
+              placeholder={
+                isInvitation
+                  ? 'مثلاً ساعت تقریبی رسیدن یا تشکر از دعوت میزبان...'
+                  : 'پیامی دوستانه برای زمان رسیدن، همراه داشتن مدارک یا هر نکته ضروری...'
+              }
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1E5647] focus:border-transparent outline-none leading-relaxed"
             />
           </div>
@@ -143,7 +205,13 @@ export default function AcceptRequestModal({
               className="flex-1 py-3 bg-[#1E5647] hover:bg-[#164337] text-white text-xs sm:text-sm font-bold rounded-2xl shadow transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>{isSubmitting ? 'در حال ثبت و ارسال...' : 'تایید نهایی و پذیرش درخواست'}</span>
+              <span>
+                {isSubmitting
+                  ? 'در حال ثبت و ارسال...'
+                  : isInvitation
+                  ? 'تایید نهایی و پذیرش دعوت میزبانی'
+                  : 'تایید نهایی و پذیرش درخواست'}
+              </span>
             </button>
             <button
               type="button"
@@ -159,3 +227,4 @@ export default function AcceptRequestModal({
     </div>
   );
 }
+

@@ -13,7 +13,12 @@ import {
   ArrowLeft,
   Clock,
 } from 'lucide-react';
-import { toPersianDigits, getAvatarUrl, extractMutualReviews } from '@/lib/persian-utils';
+import {
+  toPersianDigits,
+  getAvatarUrl,
+  extractMutualReviews,
+  extractPhoneAndAddress,
+} from '@/lib/persian-utils';
 import { HostingRequest } from '@/types/database';
 
 export interface HostingStory {
@@ -70,7 +75,7 @@ function formatStayLabel(startDate?: string, endDate?: string, createdAt?: strin
   return 'اقامت تأییدشده هم‌بام';
 }
 
-function parseStoryFromRequest(req: HostingRequest): HostingStory | null {
+export function parseStoryFromRequest(req: HostingRequest): HostingStory | null {
   const mutual = extractMutualReviews(req.host_response_note);
   const guestRev = mutual.guest_review;
   const hostRev = mutual.host_review;
@@ -83,13 +88,32 @@ function parseStoryFromRequest(req: HostingRequest): HostingStory | null {
     return null;
   }
 
-  const guestName = req.sender_name || guestRev?.reviewer_name || 'مهمان هم‌بام';
-  const guestCity = req.sender_city || guestRev?.reviewer_city || 'ایران';
-  const guestAvatar = getAvatarUrl(req.sender_avatar || guestRev?.reviewer_avatar);
+  const isInvitation = req.request_type === 'host_invitation';
+  const hostingMeta = extractPhoneAndAddress(req.exact_address_unlocked);
 
-  const hostName = req.receiver_name || hostRev?.reviewer_name || 'میزبان هم‌بام';
-  const hostCity = req.receiver_city || hostRev?.reviewer_city || 'ایران';
-  const hostAvatar = getAvatarUrl(req.receiver_avatar || hostRev?.reviewer_avatar);
+  const guestName = isInvitation
+    ? req.receiver_name || guestRev?.reviewer_name || 'مهمان هم‌بام'
+    : req.sender_name || guestRev?.reviewer_name || 'مهمان هم‌بام';
+  const guestCity = isInvitation
+    ? req.receiver_city || guestRev?.reviewer_city || 'ایران'
+    : req.sender_city || guestRev?.reviewer_city || 'ایران';
+  const guestAvatar = getAvatarUrl(
+    isInvitation
+      ? req.receiver_avatar || guestRev?.reviewer_avatar
+      : req.sender_avatar || guestRev?.reviewer_avatar
+  );
+
+  const hostName = isInvitation
+    ? req.sender_name || hostRev?.reviewer_name || 'میزبان هم‌بام'
+    : req.receiver_name || hostRev?.reviewer_name || 'میزبان هم‌بام';
+  const hostCity = isInvitation
+    ? hostingMeta.hosting_city || req.sender_city || hostRev?.reviewer_city || 'ایران'
+    : req.receiver_city || hostRev?.reviewer_city || 'ایران';
+  const hostAvatar = getAvatarUrl(
+    isInvitation
+      ? req.sender_avatar || hostRev?.reviewer_avatar
+      : req.receiver_avatar || hostRev?.reviewer_avatar
+  );
 
   const isMutual = hasGuestReview && hasHostReview;
 

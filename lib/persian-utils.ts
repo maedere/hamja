@@ -1,3 +1,5 @@
+import type { UserProfile, SleepingArrangement } from '@/types/database';
+
 // Utility functions for Persian digits and numbers parsing
 export function parsePersianNumber(val: string | number | undefined | null): number | undefined {
   if (val === undefined || val === null) return undefined;
@@ -96,17 +98,28 @@ export const IRAN_CITIES_MAP: Record<string, IranCityData> = {
   'چابهار': { name: 'چابهار', topPercent: 96, leftPercent: 86, province: 'سیستان و بلوچستان' },
 };
 
-export function extractPhoneAndAddress(raw?: string | null): { address: string; phone?: string } {
+export interface ExtractedContactInfo {
+  address: string;
+  phone?: string;
+  guest_phone?: string;
+  sleeping_arrangement?: string;
+  hosting_city?: string;
+}
+
+export function extractPhoneAndAddress(raw?: string | null): ExtractedContactInfo {
   if (!raw) return { address: '' };
 
   const trimmed = raw.trim();
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (parsed.address || parsed.phone) {
+      if (parsed.address || parsed.phone || parsed.guest_phone) {
         return {
           address: parsed.address || '',
           phone: parsed.phone ? toPersianDigits(parsed.phone) : undefined,
+          guest_phone: parsed.guest_phone ? toPersianDigits(parsed.guest_phone) : undefined,
+          sleeping_arrangement: parsed.sleeping_arrangement,
+          hosting_city: parsed.hosting_city,
         };
       }
     } catch (e) {
@@ -256,3 +269,115 @@ export function extractReviewInfo(
   }
   return null;
 }
+
+export function userCanHost(
+  user?: Pick<UserProfile, 'role' | 'can_host'> | null
+): boolean {
+  if (!user) return false;
+  if (user.role === 'traveler') return false;
+  if (user.can_host === false) return false;
+  return user.role === 'host' || user.role === 'both' || user.can_host === true;
+}
+
+export function userCanTravel(
+  user?: Pick<UserProfile, 'role'> | null
+): boolean {
+  if (!user) return false;
+  return user.role === 'traveler' || user.role === 'both';
+}
+
+export interface InteractionCapabilities {
+  canRequestStay: boolean;
+  canOfferHosting: boolean;
+  isSelf: boolean;
+  isMutualPair: boolean;
+  incompatibleReason?: string;
+}
+
+export function getInteractionCapabilities(
+  currentUser?: UserProfile | null,
+  targetMember?: UserProfile | null
+): InteractionCapabilities {
+  if (!targetMember) {
+    return {
+      canRequestStay: false,
+      canOfferHosting: false,
+      isSelf: false,
+      isMutualPair: false,
+    };
+  }
+
+  const isSelf = !!(
+    currentUser &&
+    (currentUser.id === targetMember.id ||
+      (currentUser.username &&
+        targetMember.username &&
+        currentUser.username === targetMember.username))
+  );
+
+  if (isSelf) {
+    return {
+      canRequestStay: false,
+      canOfferHosting: false,
+      isSelf: true,
+      isMutualPair: false,
+    };
+  }
+
+  const targetCanHost = userCanHost(targetMember);
+  const targetCanTravel = userCanTravel(targetMember);
+
+  // When visitor is logged out, expose actions appropriate to target's profile
+  if (!currentUser) {
+    return {
+      canRequestStay: targetCanHost,
+      canOfferHosting: targetCanTravel,
+      isSelf: false,
+      isMutualPair: targetCanHost && targetCanTravel,
+    };
+  }
+
+  const meCanHost = userCanHost(currentUser);
+  const meCanTravel = userCanTravel(currentUser);
+
+  const canRequestStay = meCanTravel && targetCanHost;
+  const canOfferHosting = meCanHost && targetCanTravel;
+
+  let incompatibleReason: string | undefined;
+  if (!canRequestStay && !canOfferHosting) {
+    if (!meCanHost && !targetCanHost) {
+      incompatibleReason =
+        'هر دو عضو وضعیت «فقط مهمان» را انتخاب کرده‌اید و امکان میزبانی در خانه وجود ندارد؛ بنابراین امکان ارسال درخواست بین شما فعال نیست.';
+    } else if (!meCanTravel && !targetCanTravel) {
+      incompatibleReason =
+        'هر دو عضو وضعیت «فقط میزبان» هستید و فعلاً قصد سفر ندارید؛ بنابراین امکان ارسال درخواست یا پیشنهاد میزبانی بین شما وجود ندارد.';
+    } else {
+      incompatibleReason =
+        'با توجه به نقش انتخاب‌شده در پروفایل‌ها، امکان ارسال درخواست اقامت یا میزبانی بین شما فعال نیست.';
+    }
+  }
+
+  return {
+    canRequestStay,
+    canOfferHosting,
+    isSelf: false,
+    isMutualPair: canRequestStay && canOfferHosting,
+    incompatibleReason,
+  };
+}
+
+export function getSleepingArrangementLabel(
+  arrangement?: SleepingArrangement | string | null
+): string {
+  switch (arrangement) {
+    case 'private_with_bed':
+      return 'اتاق اختصاصی با تخت';
+    case 'private_without_bed':
+      return 'اتاق اختصاصی سنتی (تشک)';
+    case 'shared_space':
+      return 'فضای مشترک در پذیرایی';
+    default:
+      return 'فضای استراحت در خانه میزبان';
+  }
+}
+

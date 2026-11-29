@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Star, Heart, Check, Sparkles, MessageSquare } from 'lucide-react';
 import { HostingRequest } from '@/types/database';
 import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
@@ -48,11 +48,24 @@ export default function ReviewExperienceModal({
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen || !request) return;
+    setRating(5);
+    setHoverRating(null);
+    setSelectedTags(['خوش‌برخورد و صمیمی', 'امن و قابل اعتماد']);
+    setComment('');
+  }, [isOpen, request?.id, reviewerRole]);
+
   if (!isOpen || !request) return null;
 
-  const targetName = reviewerRole === 'guest' ? request.receiver_name : request.sender_name;
-  const targetAvatar = reviewerRole === 'guest' ? request.receiver_avatar : request.sender_avatar;
-  const targetCity = reviewerRole === 'guest' ? request.receiver_city : request.sender_city;
+  const isInvitation = request.request_type === 'host_invitation';
+  // For host_invitation: sender = host, receiver = guest
+  // For stay_request: sender = guest, receiver = host
+  const isTargetSender = isInvitation ? reviewerRole === 'guest' : reviewerRole === 'host';
+
+  const targetName = isTargetSender ? request.sender_name : request.receiver_name;
+  const targetAvatar = isTargetSender ? request.sender_avatar : request.receiver_avatar;
+  const targetCity = isTargetSender ? request.sender_city : request.receiver_city;
 
   const toggleTag = (tag: string) => {
     if (selectedTags.includes(tag)) {

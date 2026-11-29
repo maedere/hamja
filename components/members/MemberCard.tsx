@@ -3,7 +3,11 @@ import Link from 'next/link';
 import { MapPin, ArrowLeft, Check } from 'lucide-react';
 import { Profile } from '@/types/database';
 import { useAuth } from '@/lib/auth-context';
-import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
+import {
+  toPersianDigits,
+  getAvatarUrl,
+  getInteractionCapabilities,
+} from '@/lib/persian-utils';
 
 interface MemberCardProps {
   member: Profile;
@@ -133,6 +137,29 @@ export default function MemberCard({ member }: MemberCardProps) {
   const isOwnCard = !!(currentUser && currentUser.id === member.id);
   const isTravelerOnly = member.can_host === false || member.role === 'traveler';
   const theme = getCardTheme(member, isTravelerOnly);
+  const capabilities = getInteractionCapabilities(currentUser, member);
+
+  let actionLabel = theme.buttonText;
+  let actionClass = theme.buttonClass;
+
+  if (isOwnCard) {
+    actionLabel = 'پروفایل شما';
+    actionClass = 'bg-amber-100 hover:bg-amber-200 text-amber-900';
+  } else if (currentUser) {
+    if (capabilities.isMutualPair) {
+      actionLabel = 'درخواست یا پیشنهاد میزبانی';
+      actionClass = 'bg-[#F8EFE9] hover:bg-[#EFE2D6] text-[#8C3D1E]';
+    } else if (capabilities.canOfferHosting) {
+      actionLabel = 'پیشنهاد میزبانی';
+      actionClass = 'bg-[#1E5647] hover:bg-[#164236] text-white shadow-sm hover:shadow-md';
+    } else if (capabilities.canRequestStay) {
+      actionLabel = 'درخواست مهمان شدن';
+      actionClass = 'bg-[#C25E38] hover:bg-[#A84E2D] text-white shadow-sm hover:shadow-md';
+    } else {
+      actionLabel = 'مشاهده پروفایل';
+      actionClass = 'bg-gray-100 hover:bg-gray-200 text-gray-700';
+    }
+  }
 
   // Clean bio headline from extra quotes
   const cleanBio = member.bio_headline ? member.bio_headline.replace(/^[«"'\s]+|[»"'\s]+$/g, '') : '';
@@ -248,13 +275,9 @@ export default function MemberCard({ member }: MemberCardProps) {
         <div className="px-4 sm:px-5 mb-3.5">
           <Link
             href={isOwnCard ? '/profile' : `/members/${member.id}`}
-            className={`w-full py-2.5 sm:py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${
-              isOwnCard
-                ? 'bg-amber-100 hover:bg-amber-200 text-amber-900'
-                : theme.buttonClass
-            }`}
+            className={`w-full py-2.5 sm:py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ${actionClass}`}
           >
-            <span>{isOwnCard ? 'پروفایل شما' : theme.buttonText}</span>
+            <span>{actionLabel}</span>
             <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
           </Link>
         </div>
