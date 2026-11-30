@@ -7,7 +7,9 @@ import AcceptRequestModal from '@/components/modals/AcceptRequestModal';
 import DeclineRequestModal from '@/components/modals/DeclineRequestModal';
 import ReviewExperienceModal from '@/components/modals/ReviewExperienceModal';
 import IranMap from '@/components/explore/IranMap';
+import Footer from '@/components/layout/Footer';
 import ExplorePage from '@/app/explore/page';
+import AdminPage from '@/app/admin/page';
 import ProfilePage from '@/app/profile/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
@@ -550,6 +552,120 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(screen.getByText('فولادشهر')).toBeInTheDocument();
     expect(screen.getByText('سایر شهرها:')).toBeInTheDocument();
     expect(screen.getByText('شهر تستی')).toBeInTheDocument();
+  });
+
+  it('renders Footer with official Instagram and email contact links', () => {
+    render(<Footer />);
+
+    const instagramLinks = screen.getAllByRole('link', { name: /اینستاگرام هم‌بام|@hambam\.ir/i });
+    expect(instagramLinks.length).toBeGreaterThan(0);
+    instagramLinks.forEach((link) => {
+      expect(link).toHaveAttribute('href', 'https://www.instagram.com/hambam.ir/');
+    });
+
+    const emailLinks = screen.getAllByRole('link', { name: /ایمیل هم‌بام|hambamclub@gmail\.com/i });
+    expect(emailLinks.length).toBeGreaterThan(0);
+    emailLinks.forEach((link) => {
+      expect(link).toHaveAttribute('href', 'mailto:hambamclub@gmail.com');
+    });
+  });
+
+  it('shows hosting requests, completion statuses, and both parties reviews in AdminPage', async () => {
+    const mutualReviewsPayload = JSON.stringify({
+      type: 'completed_reviews',
+      guest_review: {
+        rating: 5,
+        comment: 'میزبانی فوق‌العاده و خانه بسیار تمیز بود.',
+        tags: ['خوش‌برخورد'],
+        reviewer_name: 'علی رضایی',
+        completed_at: '2026-11-28T10:00:00.000Z',
+      },
+      host_review: {
+        rating: 4,
+        comment: 'مهمان بسیار منظم و محترمی بودند.',
+        tags: ['منظم'],
+        reviewer_name: 'سارا رحیمی',
+        completed_at: '2026-11-29T12:00:00.000Z',
+      },
+    });
+
+    const mockRequests = [
+      {
+        id: 'req-completed-1',
+        sender_id: 'guest-1',
+        sender_name: 'علی رضایی',
+        sender_city: 'تهران',
+        receiver_id: 'host-1',
+        receiver_name: 'سارا رحیمی',
+        receiver_city: 'اصفهان',
+        request_type: 'stay_request' as const,
+        start_date: '1405/09/10',
+        end_date: '1405/09/12',
+        guest_count: 1,
+        message: 'سلام سارا جان، برای دو روز مهمان اصفهان هستم.',
+        status: 'completed' as const,
+        host_response_note: mutualReviewsPayload,
+        created_at: '2026-11-25T09:00:00.000Z',
+      },
+      {
+        id: 'req-pending-2',
+        sender_id: 'host-2',
+        sender_name: 'نگار کریمی',
+        sender_city: 'شیراز',
+        receiver_id: 'guest-2',
+        receiver_name: 'پویا حسینی',
+        receiver_city: 'رشت',
+        request_type: 'host_invitation' as const,
+        start_date: '1405/09/20',
+        end_date: '1405/09/22',
+        guest_count: 2,
+        message: 'خوشحال می‌شوم در شیراز میزبان شما باشم.',
+        status: 'pending' as const,
+        created_at: '2026-11-29T11:00:00.000Z',
+      },
+    ];
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/users')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, users: [] }),
+        });
+      }
+      if (url.includes('/api/requests')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, requests: mockRequests }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
+    });
+
+    sessionStorage.setItem('hamja_admin_auth', 'true');
+
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>
+    );
+
+    const requestsTab = await screen.findByText(/درخواست‌های میزبانی، وضعیت و نظرات/);
+    fireEvent.click(requestsTab);
+
+    // Completed request & both parties' reviews
+    expect(await screen.findByText(/سلام سارا جان، برای دو روز مهمان اصفهان هستم/)).toBeInTheDocument();
+    expect(screen.getByText('میزبانی فوق‌العاده و خانه بسیار تمیز بود.')).toBeInTheDocument();
+    expect(screen.getByText('مهمان بسیار منظم و محترمی بودند.')).toBeInTheDocument();
+    expect(screen.getByText('اقامت تکمیل شده است')).toBeInTheDocument();
+
+    // Pending / uncompleted request & status indicator
+    expect(screen.getByText(/خوشحال می‌شوم در شیراز میزبان شما باشم/)).toBeInTheDocument();
+    expect(screen.getByText('در انتظار پاسخ · هنوز تکمیل نشده')).toBeInTheDocument();
+    expect(screen.getByText('اقامت هنوز تکمیل نشده است')).toBeInTheDocument();
+
+    sessionStorage.removeItem('hamja_admin_auth');
+    global.fetch = originalFetch;
   });
 });
 
