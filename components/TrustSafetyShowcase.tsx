@@ -116,7 +116,7 @@ export default function TrustSafetyShowcase() {
                       <div className="w-6 h-4.5 rounded-sm bg-gradient-to-br from-amber-200 via-amber-400 to-amber-500 border border-amber-600/70 shadow-2xs flex items-center justify-center">
                         <div className="w-4 h-2.5 border-t border-b border-amber-800/40" />
                       </div>
-                      <div className="text-center font-black tracking-widest text-sky-950 text-xs sm:text-sm pt-0.5 dir-ltr font-mono">
+                      <div dir="ltr" className="text-center font-black tracking-widest text-sky-950 text-xs sm:text-sm pt-0.5 font-mono">
                         ۰۰۲****۴۵۸
                       </div>
                       <div className="space-y-0.5 pt-0.5">

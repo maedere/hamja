@@ -111,22 +111,22 @@ export default function VerificationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-right overflow-hidden border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 sm:p-8 text-right overflow-hidden border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-6 left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          className="absolute top-4 left-4 sm:top-6 sm:left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors z-10"
           aria-label="بستن"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="text-center mb-6">
+        <div className="text-center mb-6 px-6">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#1E5647]/10 text-[#1E5647] mb-3">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <h3 className="text-xl sm:text-2xl font-bold text-[#1F2937]">
+          <h3 className="text-lg sm:text-2xl font-bold text-[#1F2937]">
             احراز هویت و عضویت امن
           </h3>
           {reason ? (

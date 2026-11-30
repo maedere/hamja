@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -41,6 +41,7 @@ function ExploreContent() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [selectedInterest, setSelectedInterest] = useState<string>('all');
   const [mobileTab, setMobileTab] = useState<'list' | 'map'>('list');
+  const mobileMapHostsRef = useRef<HTMLDivElement | null>(null);
 
   const interestsList = ['عکاسی', 'کتاب', 'طبیعت‌گردی', 'کوهنوردی', 'موسیقی', 'آشپزی', 'هنر', 'معماری'];
 
@@ -70,6 +71,28 @@ function ExploreContent() {
       verified,
     };
   }, [usersList]);
+
+  // Hosts registered in the selected city (for immediate display under the mobile map)
+  const selectedCityHosts = useMemo(() => {
+    if (!selectedCity) return [];
+    const targetCity = selectedCity.trim();
+    return usersList.filter(
+      (member) =>
+        member.city?.trim() === targetCity &&
+        member.can_host !== false &&
+        member.role !== 'traveler' &&
+        member.hosting_status !== 'not_hosting'
+    );
+  }, [usersList, selectedCity]);
+
+  const handleSelectCityFromMap = (city: string) => {
+    setSelectedCity(city);
+    if (city && mobileTab === 'map') {
+      setTimeout(() => {
+        mobileMapHostsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    }
+  };
 
   // Filter members based on criteria
   const filteredMembers = useMemo(() => {
@@ -127,9 +150,9 @@ function ExploreContent() {
     <div className="min-h-screen flex flex-col bg-[#F9F8F6]">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {/* Page Title & Intro matching Page 4 */}
-        <div className="text-right mb-8">
+        <div className="text-right mb-6 sm:mb-8">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBF4F0] text-[#C25E38] text-xs font-bold mb-2 shadow-xs">
             <Sparkles className="w-3.5 h-3.5" />
             <span>جامعه میزبانان و مسافران هم‌بام</span>
@@ -143,7 +166,7 @@ function ExploreContent() {
         </div>
 
         {/* Mobile View Toggle (List vs Map) */}
-        <div className="lg:hidden flex items-center justify-center p-1 bg-white rounded-2xl border border-[#EADFD5] shadow-xs mb-6">
+        <div className="lg:hidden flex items-center justify-center p-1 bg-white rounded-2xl border border-[#EADFD5] shadow-xs mb-5">
           <button
             onClick={() => setMobileTab('list')}
             className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
@@ -168,9 +191,9 @@ function ExploreContent() {
           </button>
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#EADFD5] shadow-xs mb-8 space-y-4">
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4">
+        {/* Filter & Search Bar (Shown on desktop always, and in List tab on mobile so Map fits cleanly) */}
+        <div className={`bg-white rounded-3xl p-4 sm:p-6 border border-[#EADFD5] shadow-xs mb-6 sm:mb-8 space-y-4 ${mobileTab === 'list' ? 'block' : 'hidden lg:block'}`}>
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 sm:gap-4">
             {/* Search Input */}
             <div className="relative flex-1 w-full">
               <input
@@ -192,10 +215,10 @@ function ExploreContent() {
             </div>
 
             {/* Hosting Type Tabs with Badge Counts */}
-            <div className="flex items-center gap-1 bg-[#F9F8F6] p-1.5 rounded-2xl border border-gray-200 overflow-x-auto shrink-0 justify-start sm:justify-center">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1 bg-[#F9F8F6] p-1.5 rounded-2xl border border-gray-200 shrink-0">
               <button
                 onClick={() => setHostingType('all')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
                   hostingType === 'all'
                     ? 'bg-white text-[#C25E38] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900'
@@ -206,7 +229,7 @@ function ExploreContent() {
               </button>
               <button
                 onClick={() => setHostingType('mutual')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
                   hostingType === 'mutual'
                     ? 'bg-white text-[#C25E38] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900'
@@ -217,7 +240,7 @@ function ExploreContent() {
               </button>
               <button
                 onClick={() => setHostingType('host')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
                   hostingType === 'host'
                     ? 'bg-white text-[#C25E38] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900'
@@ -228,7 +251,7 @@ function ExploreContent() {
               </button>
               <button
                 onClick={() => setHostingType('traveler')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+                className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
                   hostingType === 'traveler'
                     ? 'bg-white text-sky-700 shadow-xs'
                     : 'text-gray-600 hover:text-gray-900'
@@ -240,7 +263,13 @@ function ExploreContent() {
             </div>
 
             {/* Verified Only Toggle */}
-            <div className="flex items-center gap-2 bg-[#F9F8F6] px-3.5 py-2.5 rounded-2xl border border-gray-200 shrink-0">
+            <div className="flex items-center justify-between sm:justify-start gap-2 bg-[#F9F8F6] px-3.5 py-2.5 rounded-2xl border border-gray-200 shrink-0">
+              <label
+                onClick={() => setVerifiedOnly(!verifiedOnly)}
+                className="text-xs font-bold text-gray-700 cursor-pointer select-none"
+              >
+                فقط هویت تأییدشده
+              </label>
               <button
                 type="button"
                 onClick={() => setVerifiedOnly(!verifiedOnly)}
@@ -254,12 +283,6 @@ function ExploreContent() {
                   }`}
                 />
               </button>
-              <label
-                onClick={() => setVerifiedOnly(!verifiedOnly)}
-                className="text-xs font-bold text-gray-700 cursor-pointer select-none"
-              >
-                فقط هویت تأییدشده
-              </label>
             </div>
           </div>
 
@@ -308,12 +331,73 @@ function ExploreContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Map Column (4 cols) */}
           <div className={`lg:col-span-4 order-2 lg:order-1 ${mobileTab === 'map' ? 'block' : 'hidden lg:block'}`}>
-            <div className="sticky top-28">
+            <div className="lg:sticky lg:top-28">
               <IranMap
                 selectedCity={selectedCity}
-                onSelectCity={(city) => setSelectedCity(city)}
+                onSelectCity={handleSelectCityFromMap}
                 users={usersList}
               />
+            </div>
+
+            {/* Mobile City Hosts Section right below the map */}
+            <div ref={mobileMapHostsRef} className="lg:hidden mt-5 space-y-4">
+              {selectedCity ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-[#EADFD5] shadow-xs">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <MapPin className="w-4 h-4 text-[#C25E38] shrink-0" />
+                      <h3 className="text-sm font-black text-gray-800">
+                        میزبان‌های شهر {selectedCity}
+                      </h3>
+                      <span className="text-xs text-gray-500 font-bold">
+                        ({toPersianDigits(selectedCityHosts.length)} میزبان)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCity('')}
+                      className="text-xs font-bold text-[#C25E38] hover:text-[#A84E2D] flex items-center gap-1 bg-[#FBF4F0] px-2.5 py-1 rounded-xl"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>پاک کردن شهر</span>
+                    </button>
+                  </div>
+
+                  {selectedCityHosts.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {selectedCityHosts.map((member) => (
+                        <MemberCard key={member.id} member={member} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-white rounded-3xl p-6 text-center border border-[#EADFD5] space-y-3 shadow-xs">
+                      <p className="text-xs sm:text-sm font-bold text-gray-700">
+                        در حال حاضر میزبانی برای شهر {selectedCity} ثبت نشده است.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setMobileTab('list')}
+                          className="px-4 py-2 bg-[#C25E38] text-white text-xs font-bold rounded-xl shadow-xs"
+                        >
+                          مشاهده لیست کامل اعضا
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCity('')}
+                          className="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-bold rounded-xl"
+                        >
+                          انتخاب شهر دیگر
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="bg-[#FBF4F0] border border-[#C25E38]/20 rounded-2xl p-4 text-center text-xs text-gray-700 font-medium leading-relaxed">
+                  برای مشاهده میزبان‌های هر شهر، روی نام آن شهر در نقشه بالا ضربه بزنید تا لیست میزبانان بلافاصله در همین بخش نمایش داده شود.
+                </div>
+              )}
             </div>
           </div>
 

@@ -84,28 +84,28 @@ export default function AcceptRequestModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-right">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 overflow-hidden border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 sm:p-8 overflow-hidden border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-6 left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          className="absolute top-4 left-4 sm:top-6 sm:left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors z-10"
           aria-label="بستن"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Header */}
-        <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-100">
-          <div className="w-12 h-12 rounded-2xl bg-[#EBF5F1] text-[#1E5647] flex items-center justify-center shrink-0">
+        <div className="flex items-start sm:items-center gap-3 pl-10 mb-6 pb-4 border-b border-gray-100">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#EBF5F1] text-[#1E5647] flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">
               {isInvitation
                 ? `پذیرش دعوت میزبانی از ${request.sender_name}`
                 : `پذیرش درخواست ${request.sender_name}`}
             </h3>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
               {isInvitation
                 ? `اقامت در ${request.sender_city} · ${toPersianDigits(request.start_date)} تا ${toPersianDigits(request.end_date)} (ظرفیت تا ${toPersianDigits(request.guest_count)} نفر)`
                 : `اقامت پیشنهادی: ${toPersianDigits(request.start_date)} تا ${toPersianDigits(request.end_date)} (${toPersianDigits(request.guest_count)} نفر)`}

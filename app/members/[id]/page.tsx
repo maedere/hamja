@@ -521,22 +521,22 @@ function MemberProfileContent() {
         </div>
 
         {/* Navigation Tabs matching Page 2 */}
-        <div className="flex items-center gap-2 border-b border-[#EADFD5] mb-8 pb-1">
+        <div className="flex items-center gap-1 sm:gap-2 border-b border-[#EADFD5] mb-6 sm:mb-8 overflow-x-auto">
           <button
             onClick={() => setActiveTab('about')}
-            className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`flex-1 sm:flex-none justify-center whitespace-nowrap shrink-0 px-2.5 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all flex items-center gap-1.5 sm:gap-2 ${
               activeTab === 'about'
                 ? 'border-[#C25E38] text-[#C25E38]'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            <User className="w-4 h-4" />
+            <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>درباره من</span>
           </button>
 
           <button
             onClick={() => setActiveTab('home')}
-            className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`flex-1 sm:flex-none justify-center whitespace-nowrap shrink-0 px-2.5 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all flex items-center gap-1.5 sm:gap-2 ${
               activeTab === 'home'
                 ? 'border-[#C25E38] text-[#C25E38]'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -544,12 +544,12 @@ function MemberProfileContent() {
           >
             {isTraveler ? (
               <>
-                <Compass className="w-4 h-4" />
+                <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>برنامه سفر و نیازها</span>
               </>
             ) : (
               <>
-                <Home className="w-4 h-4" />
+                <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>خانه و امکانات</span>
               </>
             )}
@@ -557,13 +557,13 @@ function MemberProfileContent() {
 
           <button
             onClick={() => setActiveTab('reviews')}
-            className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`flex-1 sm:flex-none justify-center whitespace-nowrap shrink-0 px-2.5 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-2 -mb-px transition-all flex items-center gap-1.5 sm:gap-2 ${
               activeTab === 'reviews'
                 ? 'border-[#C25E38] text-[#C25E38]'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            <Star className="w-4 h-4" />
+            <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>نظرات اعضا ({toPersianDigits(reviews.length)})</span>
           </button>
         </div>
@@ -575,7 +575,7 @@ function MemberProfileContent() {
             <div className="lg:col-span-8 bg-white rounded-3xl p-6 sm:p-8 border border-[#EADFD5] shadow-sm space-y-6">
               <div>
                 <h3 className="text-lg font-bold text-[#1F2937] mb-3">
-                  سلام، من {member.full_name.split(' ')[0]}ام!
+                  سلام، من <bdi dir="auto">{member.full_name.split(' ')[0]}</bdi> هستم!
                 </h3>
                 <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
                   {member.about_me}

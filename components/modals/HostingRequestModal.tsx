@@ -311,28 +311,28 @@ export default function HostingRequestModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-right border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 sm:p-8 text-right border border-[#EADFD5] max-h-[92vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-6 left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          className="absolute top-4 left-4 sm:top-6 sm:left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors z-10"
           aria-label="بستن"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-100">
+        <div className="flex items-start sm:items-center gap-3 pl-10 mb-5 pb-4 border-b border-gray-100">
           <img
             src={getAvatarUrl(host.avatar_url)}
             alt={host.full_name}
-            className="w-12 h-12 rounded-full object-cover ring-2 ring-[#C25E38]/20 bg-[#F4EFEA]"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover ring-2 ring-[#C25E38]/20 bg-[#F4EFEA] shrink-0"
           />
-          <div>
-            <h3 className="text-lg font-bold text-[#1F2937]">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base sm:text-lg font-bold text-[#1F2937] leading-snug">
               {isOffering
                 ? `پیشنهاد میزبانی به ${host.full_name} (دعوت به خانه شما)`
                 : `درخواست میزبانی و ارتباط با ${host.full_name}`}
             </h3>
-            <p className="text-xs text-[#6B7280]">
+            <p className="text-xs text-[#6B7280] mt-0.5 leading-relaxed">
               {isOffering
                 ? targetIsTravelerOnly
                   ? `این کاربر قصد سفر دارد و به دنبال میزبان است · پاسخ‌دهی ${toPersianDigits(host.response_rate_percent)}٪`

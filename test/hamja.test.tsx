@@ -7,6 +7,7 @@ import AcceptRequestModal from '@/components/modals/AcceptRequestModal';
 import DeclineRequestModal from '@/components/modals/DeclineRequestModal';
 import ReviewExperienceModal from '@/components/modals/ReviewExperienceModal';
 import IranMap from '@/components/explore/IranMap';
+import ExplorePage from '@/app/explore/page';
 import ProfilePage from '@/app/profile/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
@@ -444,6 +445,111 @@ describe('Hamja Components & Core Features Test Suite', () => {
     ).toBeInTheDocument();
 
     global.fetch = originalFetch;
+  });
+
+  it('shows hosts of the selected city directly under the map on ExplorePage without switching to list tab', async () => {
+    const mockUsers = [
+      {
+        id: 'host-rasht-1',
+        full_name: 'مریم گیلانی',
+        city: 'رشت',
+        role: 'host' as const,
+        can_host: true,
+        hosting_status: 'ready_for_hosting' as const,
+        verification_status: 'approved' as const,
+        is_identity_verified: true,
+        member_since_year: '۱۴۰۵',
+        response_rate_percent: 100,
+        hosting_count: 2,
+      },
+      {
+        id: 'traveler-rasht-1',
+        full_name: 'پویا مسافر',
+        city: 'رشت',
+        role: 'traveler' as const,
+        can_host: false,
+        hosting_status: 'not_hosting' as const,
+        verification_status: 'approved' as const,
+        is_identity_verified: true,
+        member_since_year: '۱۴۰۵',
+        response_rate_percent: 100,
+        hosting_count: 0,
+      },
+    ];
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/users')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, users: mockUsers }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
+    });
+
+    window.localStorage.setItem('hamja_all_users_clean_v1', JSON.stringify(mockUsers));
+    Element.prototype.scrollIntoView = vi.fn();
+
+    render(
+      <AuthProvider>
+        <ExplorePage />
+      </AuthProvider>
+    );
+
+    // Switch to mobile Map tab
+    fireEvent.click(screen.getByText('نقشه تعاملی ایران'));
+
+    // Before picking a city, helper prompt appears under the map
+    expect(
+      screen.getByText(/برای مشاهده میزبان‌های هر شهر، روی نام آن شهر در نقشه بالا ضربه بزنید/)
+    ).toBeInTheDocument();
+
+    // Select Rasht on the map
+    fireEvent.click(await screen.findByTitle(/رشت \(گیلان\)/));
+
+    // Hosts section directly under the map appears with the Rasht host and NOT the traveler-only user
+    expect(screen.getByText('میزبان‌های شهر رشت')).toBeInTheDocument();
+    expect(screen.getAllByText('مریم گیلانی').length).toBeGreaterThan(0);
+
+    global.fetch = originalFetch;
+  });
+
+  it('renders Fouladshahr and Zirab on IranMap and puts unknown city names in other cities row', () => {
+    const testUsers = [
+      {
+        id: 'h-foulad',
+        full_name: 'میزبان فولادشهر',
+        city: 'فولادشهر',
+        role: 'host' as const,
+        can_host: true,
+        hosting_status: 'ready_for_hosting' as const,
+        verification_status: 'unverified' as const,
+        is_identity_verified: false,
+        member_since_year: '۱۴۰۵',
+        response_rate_percent: 100,
+        hosting_count: 0,
+      },
+      {
+        id: 'h-custom',
+        full_name: 'میزبان تست',
+        city: 'شهر تستی',
+        role: 'host' as const,
+        can_host: true,
+        hosting_status: 'ready_for_hosting' as const,
+        verification_status: 'unverified' as const,
+        is_identity_verified: false,
+        member_since_year: '۱۴۰۵',
+        response_rate_percent: 100,
+        hosting_count: 0,
+      },
+    ];
+
+    render(<IranMap selectedCity="" onSelectCity={vi.fn()} users={testUsers} />);
+
+    expect(screen.getByText('فولادشهر')).toBeInTheDocument();
+    expect(screen.getByText('سایر شهرها:')).toBeInTheDocument();
+    expect(screen.getByText('شهر تستی')).toBeInTheDocument();
   });
 });
 

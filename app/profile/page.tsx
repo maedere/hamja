@@ -127,18 +127,18 @@ export default function ProfilePage() {
 
         {/* STATUS: REJECTED */}
         {status === 'rejected' && (
-          <div className="bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-3xl p-6 sm:p-7 shadow-sm animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-              <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                  <AlertTriangle className="w-7 h-7" />
+          <div className="bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-3xl p-4 sm:p-7 shadow-sm animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5">
+              <div className="flex items-start gap-3 sm:gap-4 w-full sm:w-auto min-w-0">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <AlertTriangle className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-red-600 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">
+                <div className="space-y-2 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bg-red-600 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
                       عدم تأیید مدرک
                     </span>
-                    <h2 className="text-lg sm:text-xl font-black text-red-950">
+                    <h2 className="text-base sm:text-xl font-black text-red-950 leading-snug">
                       احراز هویت شما رد شده است
                     </h2>
                   </div>
@@ -154,7 +154,7 @@ export default function ProfilePage() {
                     </p>
                   </div>
 
-                  <p className="text-xs text-gray-600">
+                  <p className="text-xs text-gray-600 leading-relaxed">
                     برای اینکه بتوانید با میزبانان گفتگو کنید و درخواست سفر بفرستید، لطفاً تصاویر واضح‌تری از کارت ملی و سلفی با کارت ملی مجدداً ارسال نمایید.
                   </p>
                 </div>
@@ -174,18 +174,18 @@ export default function ProfilePage() {
 
         {/* STATUS: PENDING */}
         {status === 'pending' && (
-          <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-6 sm:p-7 shadow-sm animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-              <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
-                  <Clock className="w-7 h-7" />
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 sm:p-7 shadow-sm animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5">
+              <div className="flex items-start gap-3 sm:gap-4 w-full sm:w-auto min-w-0">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Clock className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-amber-500 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bg-amber-500 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
                       در صف بررسی دستی
                     </span>
-                    <h2 className="text-lg sm:text-xl font-black text-amber-950">
+                    <h2 className="text-base sm:text-xl font-black text-amber-950 leading-snug">
                       مدارک هویتی شما در حال بررسی است
                     </h2>
                   </div>
@@ -215,19 +215,19 @@ export default function ProfilePage() {
 
         {/* STATUS: APPROVED */}
         {status === 'approved' && (
-          <div className="bg-[#EBF5F1] border-2 border-[#1E5647]/30 rounded-3xl p-6 sm:p-7 shadow-sm animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-              <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#1E5647] text-white flex items-center justify-center shrink-0 shadow-md">
-                  <CheckCircle2 className="w-7 h-7" />
+          <div className="bg-[#EBF5F1] border-2 border-[#1E5647]/30 rounded-3xl p-4 sm:p-7 shadow-sm animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5">
+              <div className="flex items-start gap-3 sm:gap-4 w-full sm:w-auto min-w-0">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-[#1E5647] text-white flex items-center justify-center shrink-0 shadow-md">
+                  <CheckCircle2 className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-[#1E5647] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bg-[#1E5647] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap shrink-0">
                       <ShieldCheck className="w-3 h-3" />
                       هویت تأیید شده
                     </span>
-                    <h2 className="text-lg sm:text-xl font-black text-[#1E5647]">
+                    <h2 className="text-base sm:text-xl font-black text-[#1E5647] leading-snug">
                       حساب کاربری شما معتبر و تأیید شده است
                     </h2>
                   </div>
@@ -247,18 +247,18 @@ export default function ProfilePage() {
 
         {/* STATUS: UNVERIFIED */}
         {status === 'unverified' && (
-          <div className="bg-[#FBF4F0] border-2 border-[#C25E38]/30 rounded-3xl p-6 sm:p-7 shadow-sm animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-              <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#C25E38] text-white flex items-center justify-center shrink-0 shadow-md">
-                  <ShieldCheck className="w-7 h-7" />
+          <div className="bg-[#FBF4F0] border-2 border-[#C25E38]/30 rounded-3xl p-4 sm:p-7 shadow-sm animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5">
+              <div className="flex items-start gap-3 sm:gap-4 w-full sm:w-auto min-w-0">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-[#C25E38] text-white flex items-center justify-center shrink-0 shadow-md">
+                  <ShieldCheck className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-[#C25E38] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full">
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bg-[#C25E38] text-white text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
                       احراز هویت نشده
                     </span>
-                    <h2 className="text-lg sm:text-xl font-black text-gray-800">
+                    <h2 className="text-base sm:text-xl font-black text-gray-800 leading-snug">
                       برای فعال‌سازی کامل امکانات، هویت خود را احراز کنید
                     </h2>
                   </div>
@@ -289,10 +289,10 @@ export default function ProfilePage() {
           </div>
 
           {/* Profile Header Content */}
-          <div className="px-6 sm:px-8 pb-8 pt-0 relative">
+          <div className="px-4 sm:px-8 pb-8 pt-0 relative">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 -mt-16 sm:-mt-20 mb-8 pb-6 border-b border-gray-100">
               {/* User Avatar + Identity Info */}
-              <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 text-center sm:text-right">
+              <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-right">
                 <div className="relative shrink-0">
                   <img
                     src={getAvatarUrl(currentUser.avatar_url)}
@@ -310,30 +310,30 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                     <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
                       {currentUser.full_name}
                     </h1>
                     {currentUser.username && (
-                      <span className="text-xs text-gray-500 font-mono bg-gray-100 px-2.5 py-1 rounded-xl dir-ltr">
+                      <span dir="ltr" className="text-xs text-gray-500 font-mono bg-gray-100 px-2.5 py-1 rounded-xl inline-block">
                         @{currentUser.username}
                       </span>
                     )}
-                    <span className="text-xs font-bold px-3 py-1 rounded-xl bg-[#FBF4F0] text-[#C25E38] border border-[#C25E38]/20">
+                    <span className="text-xs font-bold px-3 py-1 rounded-xl bg-[#FBF4F0] text-[#C25E38] border border-[#C25E38]/20 whitespace-nowrap">
                       {roleLabel}
                     </span>
                     {currentUser.is_identity_verified ? (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[#EBF5F1] text-[#1E5647] border border-[#1E5647]/20 flex items-center gap-1">
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[#EBF5F1] text-[#1E5647] border border-[#1E5647]/20 flex items-center gap-1 whitespace-nowrap">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         هویت تأیید شده
                       </span>
                     ) : status === 'pending' ? (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1 whitespace-nowrap">
                         <Clock className="w-3.5 h-3.5" />
                         در صف بررسی مدارک
                       </span>
                     ) : (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 border border-gray-200">
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-gray-100 text-gray-500 border border-gray-200 whitespace-nowrap">
                         احراز هویت نشده
                       </span>
                     )}
@@ -379,20 +379,20 @@ export default function ProfilePage() {
             </div>
 
             {/* Dedicated 3-Card Stats Grid */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
-              <div className="p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+              <div className="p-3 sm:p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
                 <span className="block text-xl sm:text-2xl font-black text-gray-900 mb-0.5">
                   {toPersianDigits(currentUser.hosting_count ?? 0)}
                 </span>
                 <span className="text-[11px] sm:text-xs text-gray-500 font-bold">میزبانی‌های انجام‌شده</span>
               </div>
-              <div className="p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
+              <div className="p-3 sm:p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
                 <span className="block text-xl sm:text-2xl font-black text-gray-900 mb-0.5">
                   {toPersianDigits(currentUser.response_rate_percent ?? 100)}٪
                 </span>
                 <span className="text-[11px] sm:text-xs text-gray-500 font-bold">نرخ پاسخ‌دهی</span>
               </div>
-              <div className="p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
+              <div className="p-3 sm:p-4 bg-[#F9F8F6] rounded-2xl border border-[#EADFD5] text-center shadow-xs">
                 <span className="block text-xl sm:text-2xl font-black text-gray-900 mb-0.5">
                   {toPersianDigits(currentUser.member_since_year || '۱۴۰۴')}
                 </span>
@@ -426,7 +426,7 @@ export default function ProfilePage() {
                       <Phone className="w-3.5 h-3.5 text-gray-400" />
                       شماره تماس:
                     </span>
-                    <span className="font-bold text-gray-800 font-mono">
+                    <span dir={currentUser.phone ? 'ltr' : 'rtl'} className="font-bold text-gray-800 font-mono">
                       {currentUser.phone || 'ثبت‌نشده'}
                     </span>
                   </div>
@@ -436,7 +436,7 @@ export default function ProfilePage() {
                       <Camera className="w-3.5 h-3.5 text-gray-400" />
                       اینستاگرام:
                     </span>
-                    <span className="font-bold text-[#C25E38] font-mono">
+                    <span dir={currentUser.instagram ? 'ltr' : 'rtl'} className="font-bold text-[#C25E38] font-mono">
                       {currentUser.instagram ? `@${currentUser.instagram}` : 'ثبت‌نشده'}
                     </span>
                   </div>
