@@ -5,7 +5,9 @@ import { AuthProvider } from "@/lib/auth-context";
 import { getSiteUrl, SITE_BRAND } from "@/lib/seo";
 
 const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID?.trim() || "zlofo70qlj";
-const GOOGLE_SITE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+const GOOGLE_SITE_VERIFICATION =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+  "QyQmWObPoW-qr-FK-5XYhcLE3zEe0vUU0aLap1_wQvE";
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
