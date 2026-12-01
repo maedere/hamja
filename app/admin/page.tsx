@@ -31,6 +31,7 @@ import {
   Search,
   Home,
   Compass,
+  PauseCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { UserProfile, HostingRequest, RequestStatus } from '@/types/database';
@@ -521,6 +522,13 @@ export default function AdminPage() {
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200">
                                   <XCircle className="w-3.5 h-3.5" />
                                   رد شده
+                                </span>
+                              )}
+
+                              {user.is_paused && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200">
+                                  <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                                  حساب موقتاً غیرفعال
                                 </span>
                               )}
 

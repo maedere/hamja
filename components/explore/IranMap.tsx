@@ -113,7 +113,11 @@ export default function IranMap({ selectedCity, onSelectCity, users = [] }: Iran
   // Filter for actual hosts only (users who can host and are not traveler-only)
   const hostUsers = useMemo(() => {
     return users.filter(
-      (u) => u.can_host !== false && u.role !== 'traveler' && u.hosting_status !== 'not_hosting'
+      (u) =>
+        !u.is_paused &&
+        u.can_host !== false &&
+        u.role !== 'traveler' &&
+        u.hosting_status !== 'not_hosting'
     );
   }, [users]);
 

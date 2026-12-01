@@ -28,6 +28,9 @@ import {
   Pencil,
   Globe,
   Compass,
+  PauseCircle,
+  PlayCircle,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import VerificationModal from '@/components/modals/VerificationModal';
@@ -35,9 +38,11 @@ import EditProfileModal from '@/components/modals/EditProfileModal';
 import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
 
 export default function ProfilePage() {
-  const { currentUser, isLoggedIn, logout } = useAuth();
+  const { currentUser, isLoggedIn, logout, pauseAccount, reactivateAccount } = useAuth();
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showPauseConfirm, setShowPauseConfirm] = useState(false);
+  const [isUpdatingPause, setIsUpdatingPause] = useState(false);
 
   // If user is not logged in
   if (!isLoggedIn || !currentUser) {
@@ -120,6 +125,52 @@ export default function ProfilePage() {
             </Link>
           </div>
         </div>
+
+        {/* ============================================================== */}
+        {/* ACCOUNT PAUSED BANNER (WHEN TEMPORARILY DEACTIVATED)           */}
+        {/* ============================================================== */}
+        {currentUser.is_paused && (
+          <div className="bg-gradient-to-r from-slate-100 to-amber-50 border-2 border-amber-300 rounded-3xl p-4 sm:p-6 shadow-sm animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <EyeOff className="w-5 h-5 sm:w-6 sm:h-6" />
+                </div>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="bg-amber-600 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                      حساب موقتاً غیرفعال است
+                    </span>
+                    <h2 className="text-sm sm:text-lg font-black text-gray-900">
+                      پروفایل شما در حالت استراحت موقت قرار دارد
+                    </h2>
+                  </div>
+                  <p className="text-xs text-gray-700 leading-relaxed max-w-2xl">
+                    در حال حاضر پروفایل شما در لیست اعضا، صفحه اصلی و نقشه نمایش داده نمی‌شود و تا زمان فعال‌سازی مجدد، امکان مهمان شدن یا میزبانی نخواهید داشت.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isUpdatingPause}
+                onClick={async () => {
+                  setIsUpdatingPause(true);
+                  try {
+                    await reactivateAccount();
+                    setShowPauseConfirm(false);
+                  } finally {
+                    setIsUpdatingPause(false);
+                  }
+                }}
+                className="w-full sm:w-auto px-5 py-3 bg-[#1E5647] hover:bg-[#164236] disabled:opacity-60 text-white text-xs sm:text-sm font-black rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 shrink-0"
+              >
+                <PlayCircle className="w-4 h-4" />
+                <span>{isUpdatingPause ? 'در حال فعال‌سازی...' : 'فعال‌سازی مجدد حساب'}</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ============================================================== */}
         {/* PROMINENT VERIFICATION STATUS BANNER                           */}
@@ -337,6 +388,12 @@ export default function ProfilePage() {
                         احراز هویت نشده
                       </span>
                     )}
+                    {currentUser.is_paused && (
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 whitespace-nowrap">
+                        <PauseCircle className="w-3.5 h-3.5" />
+                        حساب موقتاً غیرفعال
+                      </span>
+                    )}
                   </div>
 
                   <p className="text-xs sm:text-sm text-gray-600 flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3">
@@ -506,12 +563,126 @@ export default function ProfilePage() {
 
                   <div className="flex items-center justify-between py-1">
                     <span className="text-gray-500">آمادگی میزبانی:</span>
-                    <span className="font-bold text-[#1E5647]">
-                      {currentUser.hosting_status === 'ready_for_hosting' ? 'آماده میزبانی' : 'غیرفعال'}
+                    <span className={`font-bold ${currentUser.is_paused ? 'text-amber-700' : 'text-[#1E5647]'}`}>
+                      {currentUser.is_paused
+                        ? 'موقتاً غیرفعال (استراحت حساب)'
+                        : currentUser.hosting_status === 'ready_for_hosting'
+                        ? 'آماده میزبانی'
+                        : 'غیرفعال'}
                     </span>
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* ============================================================== */}
+            {/* ACCOUNT ACTIVITY / TEMPORARY DEACTIVATION CARD                 */}
+            {/* ============================================================== */}
+            <div
+              className={`mt-6 rounded-2xl p-4 sm:p-5 border transition-all ${
+                currentUser.is_paused
+                  ? 'bg-amber-50/80 border-amber-300'
+                  : 'bg-[#F9F8F6] border-[#EADFD5]'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-1.5">
+                      {currentUser.is_paused ? (
+                        <PauseCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <PlayCircle className="w-4 h-4 text-[#1E5647] shrink-0" />
+                      )}
+                      <span>وضعیت فعالیت حساب (میزبان و مهمان)</span>
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        currentUser.is_paused
+                          ? 'bg-amber-100 text-amber-900 border-amber-300'
+                          : 'bg-[#EBF5F1] text-[#1E5647] border-[#1E5647]/20'
+                      }`}
+                    >
+                      {currentUser.is_paused ? 'موقتاً غیرفعال' : 'فعال'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    {currentUser.is_paused
+                      ? 'حساب شما موقتاً غیرفعال شده است. پروفایل شما در کاوش اعضا و نقشه نمایش داده نمی‌شود و درخواست جدیدی دریافت یا ارسال نمی‌کنید.'
+                      : 'اگر برای مدتی نمی‌خواهید مهمان یا میزبان شوید، می‌توانید حساب خود را موقتاً غیرفعال کنید تا پروفایل شما از فهرست اعضا و نقشه پنهان بماند.'}
+                  </p>
+                </div>
+
+                {!currentUser.is_paused ? (
+                  !showPauseConfirm && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPauseConfirm(true)}
+                      className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shrink-0 shadow-2xs"
+                    >
+                      <PauseCircle className="w-4 h-4" />
+                      <span>غیرفعال کردن موقت حساب</span>
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isUpdatingPause}
+                    onClick={async () => {
+                      setIsUpdatingPause(true);
+                      try {
+                        await reactivateAccount();
+                        setShowPauseConfirm(false);
+                      } finally {
+                        setIsUpdatingPause(false);
+                      }
+                    }}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-[#1E5647] hover:bg-[#164236] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shrink-0 shadow-sm"
+                  >
+                    <PlayCircle className="w-4 h-4" />
+                    <span>{isUpdatingPause ? 'در حال فعال‌سازی...' : 'فعال‌سازی مجدد حساب'}</span>
+                  </button>
+                )}
+              </div>
+
+              {showPauseConfirm && !currentUser.is_paused && (
+                <div className="mt-4 pt-4 border-t border-[#EADFD5] space-y-3 animate-fade-in">
+                  <div className="text-xs font-bold text-gray-800">
+                    آیا مطمئن هستید که می‌خواهید حساب کاربری خود را موقتاً غیرفعال کنید؟
+                  </div>
+                  <ul className="text-[11px] text-gray-600 space-y-1 pr-4 list-disc">
+                    <li>پروفایل شما موقتاً در صفحه اصلی، کاوش اعضا و نقشه نمایش داده نمی‌شود.</li>
+                    <li>امکان ارسال یا دریافت درخواست مهمانی و میزبانی تا زمان فعال‌سازی مجدد متوقف می‌شود.</li>
+                    <li>اطلاعات پروفایل، احراز هویت و سوابق شما کاملاً محفوظ می‌ماند.</li>
+                  </ul>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isUpdatingPause}
+                      onClick={async () => {
+                        setIsUpdatingPause(true);
+                        try {
+                          await pauseAccount();
+                          setShowPauseConfirm(false);
+                        } finally {
+                          setIsUpdatingPause(false);
+                        }
+                      }}
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                    >
+                      {isUpdatingPause ? 'در حال غیرفعال‌سازی...' : 'بله، موقتاً غیرفعال شود'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isUpdatingPause}
+                      onClick={() => setShowPauseConfirm(false)}
+                      className="px-4 py-2 bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-bold rounded-xl transition-colors"
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* House Rules */}

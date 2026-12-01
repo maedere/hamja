@@ -67,9 +67,29 @@ export async function POST(req: Request) {
     }
 
     const sender = await getUserById(body.sender_id);
+    if (sender && sender.is_paused) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'حساب کاربری شما موقتاً غیرفعال است. برای ارسال درخواست ابتدا حساب خود را در پروفایل فعال کنید.',
+        },
+        { status: 403 }
+      );
+    }
     if (sender && sender.verification_status !== 'approved') {
       return NextResponse.json(
         { success: false, error: 'برای ارسال درخواست میزبانی، هویت شما باید توسط ادمین تأیید شده باشد.' },
+        { status: 403 }
+      );
+    }
+
+    const receiver = await getUserById(body.receiver_id);
+    if (receiver && receiver.is_paused) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'این کاربر در حال حاضر حساب کاربری خود را موقتاً غیرفعال کرده و امکان دریافت درخواست جدید ندارد.',
+        },
         { status: 403 }
       );
     }

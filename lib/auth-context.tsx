@@ -23,6 +23,8 @@ interface AuthContextType {
   rejectUser: (userId: string, reason: string) => Promise<void>;
   switchUser: (userId: string) => void;
   updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
+  pauseAccount: () => Promise<void>;
+  reactivateAccount: () => Promise<void>;
   deleteSingleUser: (userId: string) => Promise<void>;
   clearAllUsers: () => Promise<void>;
   refreshUsers: () => Promise<UserProfile[] | void>;
@@ -387,6 +389,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const pauseAccount = async () => {
+    if (!currentUser) return;
+    const prevStatus =
+      currentUser.hosting_status && currentUser.hosting_status !== 'not_hosting'
+        ? currentUser.hosting_status
+        : currentUser.previous_hosting_status ||
+          (currentUser.role === 'traveler' ? 'not_hosting' : 'ready_for_hosting');
+
+    await updateUserProfile({
+      is_paused: true,
+      paused_at: new Date().toISOString(),
+      previous_hosting_status: prevStatus,
+      hosting_status: 'not_hosting',
+    });
+  };
+
+  const reactivateAccount = async () => {
+    if (!currentUser) return;
+    const restoredStatus =
+      currentUser.previous_hosting_status ||
+      (currentUser.role === 'traveler' ? 'not_hosting' : 'ready_for_hosting');
+
+    await updateUserProfile({
+      is_paused: false,
+      paused_at: '',
+      hosting_status: restoredStatus,
+    });
+  };
+
   const deleteSingleUser = async (userId: string) => {
     const updated = usersList.filter((u) => u.id !== userId);
     saveUsersList(updated);
@@ -540,6 +571,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rejectUser,
         switchUser,
         updateUserProfile,
+        pauseAccount,
+        reactivateAccount,
         deleteSingleUser,
         clearAllUsers,
         refreshUsers,
@@ -570,6 +603,8 @@ export function useAuth(): AuthContextType {
       rejectUser: async () => {},
       switchUser: () => {},
       updateUserProfile: async () => {},
+      pauseAccount: async () => {},
+      reactivateAccount: async () => {},
       deleteSingleUser: async () => {},
       clearAllUsers: async () => {},
       refreshUsers: async () => {},

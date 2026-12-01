@@ -22,6 +22,7 @@ import {
   Calendar,
   Compass,
   Users,
+  PauseCircle,
 } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -326,7 +327,12 @@ function MemberProfileContent() {
 
             <div className="space-y-3 flex-1">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                {isTraveler ? (
+                {member.is_paused ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200">
+                    <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                    حساب موقتاً غیرفعال
+                  </span>
+                ) : isTraveler ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-semibold border border-sky-200">
                     <Compass className="w-3.5 h-3.5 text-sky-600" />
                     {member.target_destination
@@ -444,7 +450,9 @@ function MemberProfileContent() {
               </div>
               <p className="text-xs text-gray-600 leading-relaxed">
                 {isOwnProfile
-                  ? 'این صفحه عمومی حساب کاربری شماست که سایر اعضای هم‌بام آن را مشاهده می‌کنند.'
+                  ? member.is_paused
+                    ? 'حساب شما هم‌اکنون به صورت موقت غیرفعال است و در لیست اعضای هم‌بام نمایش داده نمی‌شود.'
+                    : 'این صفحه عمومی حساب کاربری شماست که سایر اعضای هم‌بام آن را مشاهده می‌کنند.'
                   : capabilities.isMutualPair
                   ? `هر دو عضو امکان میزبانی متقابل دارید؛ می‌توانید از ${member.full_name.split(' ')[0]} درخواست مهمان شدن بدهید یا او را به خانه خود دعوت کنید.`
                   : capabilities.canOfferHosting
@@ -457,20 +465,39 @@ function MemberProfileContent() {
 
             {isOwnProfile ? (
               <div className="space-y-2">
-                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-900 leading-relaxed font-medium">
-                  شما نمی‌توانید به حساب کاربری خودتان درخواست ارسال فرمایید.
-                </div>
+                {member.is_paused ? (
+                  <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-900 leading-relaxed font-medium flex items-start gap-2">
+                    <PauseCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      در حالت غیرفعال موقت، درخواست جدیدی دریافت نمی‌کنید. از صفحه پروفایل می‌توانید حساب خود را فعال کنید.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-900 leading-relaxed font-medium">
+                    شما نمی‌توانید به حساب کاربری خودتان درخواست ارسال فرمایید.
+                  </div>
+                )}
                 <Link
                   href="/profile"
                   className="w-full py-3.5 bg-gray-900 hover:bg-black text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm"
                 >
                   <User className="w-4 h-4" />
-                  <span>مدیریت و ویرایش پروفایل من</span>
+                  <span>{member.is_paused ? 'مدیریت و فعال‌سازی مجدد حساب' : 'مدیریت و ویرایش پروفایل من'}</span>
                 </Link>
               </div>
             ) : !capabilities.canRequestStay && !capabilities.canOfferHosting ? (
-              <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
-                {capabilities.incompatibleReason}
+              <div className="space-y-2.5">
+                <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
+                  {capabilities.incompatibleReason}
+                </div>
+                {capabilities.isSelfPaused && (
+                  <Link
+                    href="/profile"
+                    className="w-full py-3 bg-[#1E5647] hover:bg-[#163E33] text-white font-bold rounded-2xl shadow-sm transition-all flex items-center justify-center gap-2 text-xs"
+                  >
+                    <span>فعال‌سازی مجدد حساب در پروفایل</span>
+                  </Link>
+                )}
               </div>
             ) : capabilities.isMutualPair ? (
               <div className="grid grid-cols-1 gap-2.5">

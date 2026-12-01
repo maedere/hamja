@@ -70,6 +70,11 @@ export interface UserProfile {
     };
   };
 
+  // Temporary Account Pause / Deactivation
+  is_paused?: boolean;
+  paused_at?: string;
+  previous_hosting_status?: HostingStatus;
+
   // Metadata
   member_since_year: string;
   response_rate_percent: number;

@@ -17,6 +17,7 @@ import {
   Sparkles,
   AlertTriangle,
   ArrowLeft,
+  PauseCircle,
 } from 'lucide-react';
 import VerificationModal from '../modals/VerificationModal';
 import { useAuth } from '@/lib/auth-context';
@@ -91,6 +92,17 @@ export default function Navbar() {
             <div className="hidden md:flex items-center gap-3">
               {isLoggedIn && currentUser ? (
                 <div className="flex items-center gap-3 bg-white px-3.5 py-2 rounded-2xl border border-[#EADFD5] shadow-xs">
+                  {currentUser.is_paused && (
+                    <Link
+                      href="/profile"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200 hover:bg-amber-100 transition-colors"
+                      title="حساب موقتاً غیرفعال است"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                      <span>حساب غیرفعال</span>
+                    </Link>
+                  )}
+
                   {/* Verification Status Pill */}
                   {currentUser.verification_status === 'approved' && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF5F1] text-[#1E5647] text-xs font-bold border border-[#1E5647]/20">
@@ -210,7 +222,14 @@ export default function Navbar() {
                     className="w-10 h-10 rounded-full object-cover ring-2 ring-[#EADFD5] bg-[#F4EFEA]"
                   />
                   <div>
-                    <h4 className="text-xs font-black text-gray-800">{currentUser.full_name}</h4>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="text-xs font-black text-gray-800">{currentUser.full_name}</h4>
+                      {currentUser.is_paused && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200">
+                          غیرفعال
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] text-gray-500 font-medium">ساکن {currentUser.city}</span>
                   </div>
                 </Link>

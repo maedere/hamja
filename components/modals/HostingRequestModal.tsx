@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   X,
@@ -16,6 +17,7 @@ import {
   Lock,
   Bed,
   AlertCircle,
+  PauseCircle,
 } from 'lucide-react';
 import { Profile, SleepingArrangement } from '@/types/database';
 import { useAuth } from '@/lib/auth-context';
@@ -188,6 +190,44 @@ export default function HostingRequestModal({
           >
             متوجه شدم
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUser.is_paused) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-right border border-[#EADFD5] space-y-4">
+          <button
+            onClick={onClose}
+            className="absolute top-6 left-6 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            aria-label="بستن"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            <PauseCircle className="w-7 h-7" />
+          </div>
+          <h3 className="text-base font-bold text-gray-900 text-center">حساب شما موقتاً غیرفعال است</h3>
+          <p className="text-xs text-gray-600 leading-relaxed text-center">
+            در حالت غیرفعال موقت، امکان ارسال درخواست اقامت یا پیشنهاد میزبانی وجود ندارد. برای ازسرگیری فعالیت کافی است از بخش پروفایل حساب خود را مجدداً فعال کنید.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Link
+              href="/profile"
+              onClick={onClose}
+              className="w-full py-3 bg-[#1E5647] hover:bg-[#163E33] text-white font-bold rounded-2xl text-xs text-center transition-colors shadow"
+            >
+              مدیریت و فعال‌سازی در پروفایل
+            </Link>
+            <button
+              onClick={onClose}
+              className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-2xl text-xs transition-colors"
+            >
+              بستن
+            </button>
+          </div>
         </div>
       </div>
     );

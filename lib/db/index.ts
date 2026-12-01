@@ -73,12 +73,19 @@ async function persistLocalDb(data: LocalDatabaseSchema): Promise<void> {
 // ==========================================
 
 // Helper to serialize UserProfile for Supabase schema compatibility
-// Stores home details inside verification_docs.home_details (JSONB) so Postgres doesn't reject missing columns
-function serializeProfileForSupabase(profile: Partial<UserProfile>): any {
+// Stores home details inside verification_docs.home_details and pause state inside verification_docs.account_settings (JSONB) so Postgres doesn't reject missing columns
+function serializeProfileForSupabase(
+  profile: Partial<UserProfile>,
+  existingVerificationDocs?: UserProfile['verification_docs'] & { account_settings?: any }
+): any {
   const copy: any = { ...profile };
+  const baseDocs: any = {
+    ...(existingVerificationDocs || {}),
+    ...(copy.verification_docs || {}),
+  };
 
   const homeDetails = {
-    ...(copy.verification_docs?.home_details || {}),
+    ...(baseDocs.home_details || {}),
     ...(copy.amenities !== undefined ? { amenities: copy.amenities } : {}),
     ...(copy.neighborhood_name !== undefined ? { neighborhood_name: copy.neighborhood_name } : {}),
     ...(copy.home_description !== undefined ? { home_description: copy.home_description } : {}),
@@ -86,12 +93,26 @@ function serializeProfileForSupabase(profile: Partial<UserProfile>): any {
   };
 
   const hasHomeDetails = Object.keys(homeDetails).length > 0;
-
   if (hasHomeDetails) {
-    copy.verification_docs = {
-      ...(copy.verification_docs || {}),
-      home_details: homeDetails,
-    };
+    baseDocs.home_details = homeDetails;
+  }
+
+  const accountSettings = {
+    ...(baseDocs.account_settings || {}),
+    ...(copy.is_paused !== undefined ? { is_paused: copy.is_paused } : {}),
+    ...(copy.paused_at !== undefined ? { paused_at: copy.paused_at } : {}),
+    ...(copy.previous_hosting_status !== undefined
+      ? { previous_hosting_status: copy.previous_hosting_status }
+      : {}),
+  };
+
+  const hasAccountSettings = Object.keys(accountSettings).length > 0;
+  if (hasAccountSettings) {
+    baseDocs.account_settings = accountSettings;
+  }
+
+  if (copy.verification_docs !== undefined || hasHomeDetails || hasAccountSettings) {
+    copy.verification_docs = baseDocs;
   }
 
   // Remove top-level custom properties not in Supabase profiles schema
@@ -99,6 +120,9 @@ function serializeProfileForSupabase(profile: Partial<UserProfile>): any {
   delete copy.neighborhood_name;
   delete copy.home_description;
   delete copy.home_photos;
+  delete copy.is_paused;
+  delete copy.paused_at;
+  delete copy.previous_hosting_status;
 
   return copy;
 }
@@ -112,6 +136,18 @@ function deserializeProfileFromSupabase(raw: any): UserProfile {
     if (hd.neighborhood_name && !p.neighborhood_name) p.neighborhood_name = hd.neighborhood_name;
     if (hd.home_description && !p.home_description) p.home_description = hd.home_description;
     if (hd.home_photos && !p.home_photos) p.home_photos = hd.home_photos;
+  }
+  if (p.verification_docs?.account_settings) {
+    const as = p.verification_docs.account_settings;
+    if (as.is_paused !== undefined && p.is_paused === undefined) {
+      p.is_paused = Boolean(as.is_paused);
+    }
+    if (as.paused_at !== undefined && p.paused_at === undefined) {
+      p.paused_at = as.paused_at || undefined;
+    }
+    if (as.previous_hosting_status !== undefined && p.previous_hosting_status === undefined) {
+      p.previous_hosting_status = as.previous_hosting_status;
+    }
   }
   return p as UserProfile;
 }
@@ -219,7 +255,23 @@ export async function updateUser(
 ): Promise<UserProfile | null> {
   const supabase = getSupabase();
   if (supabase) {
-    const serialized = serializeProfileForSupabase(updates);
+    const touchesDocs =
+      updates.verification_docs !== undefined ||
+      updates.amenities !== undefined ||
+      updates.neighborhood_name !== undefined ||
+      updates.home_description !== undefined ||
+      updates.home_photos !== undefined ||
+      updates.is_paused !== undefined ||
+      updates.paused_at !== undefined ||
+      updates.previous_hosting_status !== undefined;
+
+    let existingDocs: any = undefined;
+    if (touchesDocs) {
+      const existing = await getUserById(id);
+      existingDocs = existing?.verification_docs;
+    }
+
+    const serialized = serializeProfileForSupabase(updates, existingDocs);
     const { data, error } = await supabase
       .from('profiles')
       .update(serialized)
@@ -240,7 +292,19 @@ export async function updateUser(
   const index = db.users.findIndex((u) => u.id === id);
   if (index === -1) return null;
 
-  const updated: UserProfile = { ...db.users[index], ...updates };
+  const current = db.users[index];
+  const mergedDocs = updates.verification_docs
+    ? {
+        ...(current.verification_docs || {}),
+        ...updates.verification_docs,
+      }
+    : current.verification_docs;
+
+  const updated: UserProfile = {
+    ...current,
+    ...updates,
+    ...(mergedDocs !== undefined ? { verification_docs: mergedDocs } : {}),
+  };
   db.users[index] = updated;
   await persistLocalDb(db);
   return updated;

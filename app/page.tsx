@@ -38,6 +38,7 @@ import { toPersianDigits } from '@/lib/persian-utils';
 export default function HomePage() {
   const router = useRouter();
   const { usersList, refreshUsers } = useAuth();
+  const activeUsers = usersList.filter((u) => !u.is_paused);
   const [searchCity, setSearchCity] = useState('');
   const [hostingFilter, setHostingFilter] = useState<'all' | 'mutual' | 'host' | 'traveler'>('all');
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -396,9 +397,9 @@ export default function HomePage() {
             </div>
 
             {/* Grid of 4 Members or empty state */}
-            {usersList.length > 0 ? (
+            {activeUsers.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {usersList.slice(0, 4).map((member) => (
+                {activeUsers.slice(0, 4).map((member) => (
                   <MemberCard key={member.id} member={member} />
                 ))}
               </div>

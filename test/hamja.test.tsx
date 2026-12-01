@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import MemberCard from '@/components/members/MemberCard';
 import VerificationModal from '@/components/modals/VerificationModal';
@@ -15,6 +15,7 @@ import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
 import { AuthProvider } from '@/lib/auth-context';
 import { MOCK_PROFILES, INITIAL_REQUESTS } from '@/lib/mock-data';
+import { getInteractionCapabilities } from '@/lib/persian-utils';
 
 // Mock Next.js navigation hooks
 vi.mock('next/navigation', () => ({
@@ -666,6 +667,181 @@ describe('Hamja Components & Core Features Test Suite', () => {
 
     sessionStorage.removeItem('hamja_admin_auth');
     global.fetch = originalFetch;
+  });
+
+  it('allows user to temporarily pause and reactivate their account from ProfilePage', async () => {
+    const activeUser = {
+      ...MOCK_PROFILES[0],
+      id: 'pause-test-user-1',
+      is_paused: false,
+      hosting_status: 'ready_for_hosting' as const,
+    };
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(activeUser));
+
+    const originalFetch = global.fetch;
+    const putPayloads: Record<string, unknown>[] = [];
+    let currentMockUser = { ...activeUser };
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/users/') && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body || '{}'));
+        putPayloads.push(body);
+        currentMockUser = { ...currentMockUser, ...body };
+        return new Response(JSON.stringify({ user: currentMockUser }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [currentMockUser] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <ProfilePage />
+      </AuthProvider>
+    );
+
+    const pauseBtn = await screen.findByText('غیرفعال کردن موقت حساب');
+    fireEvent.click(pauseBtn);
+
+    expect(
+      screen.getByText('آیا مطمئن هستید که می‌خواهید حساب کاربری خود را موقتاً غیرفعال کنید؟')
+    ).toBeInTheDocument();
+
+    const confirmBtn = screen.getByText('بله، موقتاً غیرفعال شود');
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(putPayloads.some((p) => p.is_paused === true && p.hosting_status === 'not_hosting')).toBe(true);
+    });
+
+    expect(await screen.findByText('پروفایل شما در حالت استراحت موقت قرار دارد')).toBeInTheDocument();
+
+    const reactivateBtns = await screen.findAllByText('فعال‌سازی مجدد حساب');
+    fireEvent.click(reactivateBtns[0]);
+
+    await waitFor(() => {
+      expect(putPayloads.some((p) => p.is_paused === false && p.hosting_status === 'ready_for_hosting')).toBe(true);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('پروفایل شما در حالت استراحت موقت قرار دارد')).not.toBeInTheDocument();
+    });
+
+    global.fetch = originalFetch;
+  });
+
+  it('hides paused members from ExplorePage and IranMap host listings', async () => {
+    window.localStorage.removeItem('hamja_current_user_clean_v1');
+
+    const activeMember = {
+      ...MOCK_PROFILES[0],
+      id: 'active-explore-member',
+      full_name: 'نگین فعال',
+      city: 'اصفهان',
+      is_paused: false,
+    };
+    const pausedMember = {
+      ...MOCK_PROFILES[1],
+      id: 'paused-explore-member',
+      full_name: 'رامین غیرفعال',
+      city: 'فولادشهر',
+      role: 'host' as const,
+      can_host: true,
+      is_paused: true,
+    };
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [activeMember, pausedMember] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <ExplorePage />
+      </AuthProvider>
+    );
+
+    expect(await screen.findByText('نگین فعال')).toBeInTheDocument();
+    expect(screen.queryByText('رامین غیرفعال')).not.toBeInTheDocument();
+
+    render(<IranMap selectedCity="" onSelectCity={vi.fn()} users={[activeMember, pausedMember]} />);
+    expect(screen.queryByText('فولادشهر')).not.toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
+
+  it('blocks interactions via getInteractionCapabilities and HostingRequestModal when a user is paused', () => {
+    const activeHost = {
+      ...MOCK_PROFILES[0],
+      id: 'cap-active-host',
+      verification_status: 'approved' as const,
+      is_paused: false,
+    };
+    const pausedHost = {
+      ...MOCK_PROFILES[0],
+      id: 'cap-paused-host',
+      verification_status: 'approved' as const,
+      is_paused: true,
+    };
+    const activeTraveler = {
+      ...MOCK_PROFILES[1],
+      id: 'cap-active-traveler',
+      verification_status: 'approved' as const,
+      role: 'traveler' as const,
+      can_host: false,
+      is_paused: false,
+    };
+    const pausedTraveler = {
+      ...activeTraveler,
+      id: 'cap-paused-traveler',
+      is_paused: true,
+    };
+
+    const targetPausedCaps = getInteractionCapabilities(activeTraveler, pausedHost);
+    expect(targetPausedCaps.canRequestStay).toBe(false);
+    expect(targetPausedCaps.canOfferHosting).toBe(false);
+    expect(targetPausedCaps.isTargetPaused).toBe(true);
+
+    const selfPausedCaps = getInteractionCapabilities(pausedTraveler, activeHost);
+    expect(selfPausedCaps.canRequestStay).toBe(false);
+    expect(selfPausedCaps.canOfferHosting).toBe(false);
+    expect(selfPausedCaps.isSelfPaused).toBe(true);
+
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(pausedTraveler));
+    render(
+      <AuthProvider>
+        <HostingRequestModal isOpen={true} onClose={vi.fn()} host={activeHost} />
+      </AuthProvider>
+    );
+    expect(screen.getByText('حساب شما موقتاً غیرفعال است')).toBeInTheDocument();
+    expect(screen.getByText('مدیریت و فعال‌سازی در پروفایل')).toBeInTheDocument();
   });
 });
 

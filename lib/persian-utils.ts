@@ -271,18 +271,20 @@ export function extractReviewInfo(
 }
 
 export function userCanHost(
-  user?: Pick<UserProfile, 'role' | 'can_host'> | null
+  user?: Pick<UserProfile, 'role' | 'can_host' | 'is_paused'> | null
 ): boolean {
   if (!user) return false;
+  if (user.is_paused) return false;
   if (user.role === 'traveler') return false;
   if (user.can_host === false) return false;
   return user.role === 'host' || user.role === 'both' || user.can_host === true;
 }
 
 export function userCanTravel(
-  user?: Pick<UserProfile, 'role'> | null
+  user?: Pick<UserProfile, 'role' | 'is_paused'> | null
 ): boolean {
   if (!user) return false;
+  if (user.is_paused) return false;
   return user.role === 'traveler' || user.role === 'both';
 }
 
@@ -291,6 +293,8 @@ export interface InteractionCapabilities {
   canOfferHosting: boolean;
   isSelf: boolean;
   isMutualPair: boolean;
+  isSelfPaused?: boolean;
+  isTargetPaused?: boolean;
   incompatibleReason?: string;
 }
 
@@ -321,6 +325,30 @@ export function getInteractionCapabilities(
       canOfferHosting: false,
       isSelf: true,
       isMutualPair: false,
+    };
+  }
+
+  if (targetMember.is_paused) {
+    return {
+      canRequestStay: false,
+      canOfferHosting: false,
+      isSelf: false,
+      isMutualPair: false,
+      isTargetPaused: true,
+      incompatibleReason:
+        'این کاربر در حال حاضر حساب کاربری خود را موقتاً غیرفعال کرده است و فعلاً امکان مهمان شدن یا میزبانی ندارد.',
+    };
+  }
+
+  if (currentUser?.is_paused) {
+    return {
+      canRequestStay: false,
+      canOfferHosting: false,
+      isSelf: false,
+      isMutualPair: false,
+      isSelfPaused: true,
+      incompatibleReason:
+        'حساب کاربری شما در حال حاضر موقتاً غیرفعال است. برای ارسال درخواست مهمانی یا پیشنهاد میزبانی، ابتدا از صفحه پروفایل حساب خود را فعال کنید.',
     };
   }
 

@@ -45,6 +45,11 @@ function ExploreContent() {
 
   const interestsList = ['عکاسی', 'کتاب', 'طبیعت‌گردی', 'کوهنوردی', 'موسیقی', 'آشپزی', 'هنر', 'معماری'];
 
+  const activeUsers = useMemo(
+    () => usersList.filter((u) => !u.is_paused),
+    [usersList]
+  );
+
   // Counts for tabs
   const typeCounts = useMemo(() => {
     let mutual = 0;
@@ -52,7 +57,7 @@ function ExploreContent() {
     let travelers = 0;
     let verified = 0;
 
-    usersList.forEach((u) => {
+    activeUsers.forEach((u) => {
       const isTraveler = u.can_host === false || u.role === 'traveler';
       if (isTraveler) {
         travelers++;
@@ -64,26 +69,26 @@ function ExploreContent() {
     });
 
     return {
-      all: usersList.length,
+      all: activeUsers.length,
       mutual,
       hosts,
       travelers,
       verified,
     };
-  }, [usersList]);
+  }, [activeUsers]);
 
   // Hosts registered in the selected city (for immediate display under the mobile map)
   const selectedCityHosts = useMemo(() => {
     if (!selectedCity) return [];
     const targetCity = selectedCity.trim();
-    return usersList.filter(
+    return activeUsers.filter(
       (member) =>
         member.city?.trim() === targetCity &&
         member.can_host !== false &&
         member.role !== 'traveler' &&
         member.hosting_status !== 'not_hosting'
     );
-  }, [usersList, selectedCity]);
+  }, [activeUsers, selectedCity]);
 
   const handleSelectCityFromMap = (city: string) => {
     setSelectedCity(city);
@@ -96,7 +101,7 @@ function ExploreContent() {
 
   // Filter members based on criteria
   const filteredMembers = useMemo(() => {
-    return usersList.filter((member) => {
+    return activeUsers.filter((member) => {
       // City or name or target destination search
       const matchesSearch =
         !searchTerm ||
@@ -129,7 +134,7 @@ function ExploreContent() {
 
       return matchesSearch && matchesCity && matchesVerified && matchesType && matchesInterest;
     });
-  }, [usersList, searchTerm, selectedCity, verifiedOnly, hostingType, selectedInterest]);
+  }, [activeUsers, searchTerm, selectedCity, verifiedOnly, hostingType, selectedInterest]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
@@ -335,7 +340,7 @@ function ExploreContent() {
               <IranMap
                 selectedCity={selectedCity}
                 onSelectCity={handleSelectCityFromMap}
-                users={usersList}
+                users={activeUsers}
               />
             </div>
 
@@ -440,7 +445,7 @@ function ExploreContent() {
                 <div className="w-14 h-14 rounded-2xl bg-[#C25E38]/10 text-[#C25E38] flex items-center justify-center mx-auto">
                   <MapPin className="w-7 h-7" />
                 </div>
-                {usersList.length === 0 ? (
+                {activeUsers.length === 0 ? (
                   <>
                     <div className="space-y-1">
                       <h4 className="text-base font-black text-gray-800">هنوز عضوی در هم‌بام ثبت‌نام نکرده است</h4>
