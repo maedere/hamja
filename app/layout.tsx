@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     "هم‌بام",
     "همبام",
     "hambam",
-    "hambam.ir",
+    "hambam.vercel.app",
     "میزبانی متقابل",
     "میزبانی دوطرفه",
     "مهمان شدن در سفر",
