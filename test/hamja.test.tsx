@@ -13,17 +13,26 @@ import AdminPage from '@/app/admin/page';
 import ProfilePage from '@/app/profile/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
+import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
 import { AuthProvider } from '@/lib/auth-context';
 import { MOCK_PROFILES, INITIAL_REQUESTS } from '@/lib/mock-data';
 import { getInteractionCapabilities } from '@/lib/persian-utils';
 
-// Mock Next.js navigation hooks
+let mockPathname = '/';
+
+// Mock Next.js navigation hooks and Script
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
   }),
-  usePathname: () => '/',
+  usePathname: () => mockPathname,
   useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('next/script', () => ({
+  default: ({ id, children }: { id?: string; children?: React.ReactNode }) => (
+    <div data-testid={id}>{children}</div>
+  ),
 }));
 
 const localStorageMock = (() => {
@@ -898,6 +907,23 @@ describe('Hamja Components & Core Features Test Suite', () => {
     sessionStorage.removeItem('hamja_admin_auth');
     localStorage.removeItem('hamja_admin_telegram_sent_v1');
     global.fetch = originalFetch;
+  });
+
+  it('loads MicrosoftClarity on public routes and excludes /admin routes', () => {
+    mockPathname = '/';
+    const { rerender } = render(<MicrosoftClarity projectId="zlofo70qlj" />);
+    expect(screen.getByTestId('microsoft-clarity')).toBeInTheDocument();
+
+    const claritySpy = vi.fn();
+    (window as unknown as { clarity?: (...args: unknown[]) => void }).clarity = claritySpy;
+
+    mockPathname = '/admin';
+    rerender(<MicrosoftClarity projectId="zlofo70qlj" />);
+    expect(screen.queryByTestId('microsoft-clarity')).not.toBeInTheDocument();
+    expect(claritySpy).toHaveBeenCalledWith('consent', false);
+
+    mockPathname = '/';
+    delete (window as unknown as { clarity?: unknown }).clarity;
   });
 });
 

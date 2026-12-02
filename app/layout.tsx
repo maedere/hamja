@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Script from "next/script";
+import { Suspense } from "react";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import MicrosoftClarity from "@/components/analytics/MicrosoftClarity";
 import { getSiteUrl, SITE_BRAND } from "@/lib/seo";
 
 const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID?.trim() || "zlofo70qlj";
@@ -125,19 +126,11 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
-        {CLARITY_PROJECT_ID && (
-          <Script id="microsoft-clarity" strategy="beforeInteractive">
-            {`
-              (function(c,l,a,r,i,t,y){
-                  c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-                  t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-                  y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-              })(window, document, "clarity", "script", "${CLARITY_PROJECT_ID}");
-            `}
-          </Script>
-        )}
       </head>
       <body className="min-h-full flex flex-col bg-[#F9F8F6] text-[#1F2937] font-sans">
+        <Suspense fallback={null}>
+          <MicrosoftClarity projectId={CLARITY_PROJECT_ID} />
+        </Suspense>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
