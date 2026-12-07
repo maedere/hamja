@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAllUsers, createUser, getUserByUsername } from '@/lib/db';
 import { UserProfile } from '@/types/database';
 import { DEFAULT_AVATAR } from '@/lib/persian-utils';
+import { notifyAdminNewUser } from '@/lib/admin-email';
 
 export async function GET() {
   try {
@@ -55,6 +56,9 @@ export async function POST(req: Request) {
     };
 
     const savedUser = await createUser(newUser);
+    await notifyAdminNewUser(savedUser).catch((err) =>
+      console.error('Admin new-user email error:', err)
+    );
     return NextResponse.json({ success: true, user: savedUser }, { status: 201 });
   } catch (error: any) {
     console.error('API POST /api/users error:', error);

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { updateUser } from '@/lib/db';
 import { VerificationStatus } from '@/types/database';
+import { notifyAdminVerificationSubmitted } from '@/lib/admin-email';
 
 export async function POST(req: Request) {
   try {
@@ -51,6 +52,13 @@ export async function POST(req: Request) {
     }
 
     const updatedUser = await updateUser(userId, updates);
+
+    if (action === 'submit_docs' && updatedUser) {
+      await notifyAdminVerificationSubmitted(updatedUser, docs).catch((err) =>
+        console.error('Admin verification-docs email error:', err)
+      );
+    }
+
     return NextResponse.json({ success: true, user: updatedUser });
   } catch (error: any) {
     console.error('API POST /api/admin/verify error:', error);
