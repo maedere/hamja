@@ -853,62 +853,6 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(screen.getByText('مدیریت و فعال‌سازی در پروفایل')).toBeInTheDocument();
   });
 
-  it('renders Telegram outreach tab in AdminPage with personalized messages and t.me links', async () => {
-    const memberWithCreds = {
-      ...MOCK_PROFILES[0],
-      id: 'gf-outreach-1',
-      full_name: 'نیلوفر جهانی',
-      city: 'تهران',
-      phone: '09123456789',
-      username: 'niloufar_j',
-      password: 'Pass@2026',
-    };
-
-    const originalFetch = global.fetch;
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes('/api/users')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ success: true, users: [memberWithCreds] }),
-        });
-      }
-      if (url.includes('/api/requests')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ success: true, requests: [] }),
-        });
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
-    });
-
-    sessionStorage.setItem('hamja_admin_auth', 'true');
-    localStorage.removeItem('hamja_admin_telegram_sent_v1');
-
-    render(
-      <AuthProvider>
-        <AdminPage />
-      </AuthProvider>
-    );
-
-    const outreachTab = await screen.findByText(/پیام تلگرام و اطلاعات ورود/);
-    fireEvent.click(outreachTab);
-
-    expect(await screen.findByText(/سلام نیلوفر جهانی عزیز/)).toBeInTheDocument();
-    expect(screen.getByText(/نام کاربری: niloufar_j/)).toBeInTheDocument();
-    expect(screen.getByText(/رمز عبور: Pass@2026/)).toBeInTheDocument();
-
-    const tgLink = screen.getByRole('link', { name: /کپی پیام و باز کردن تلگرام/ });
-    expect(tgLink).toHaveAttribute('href', 'https://t.me/+989123456789');
-
-    const markSentBtn = screen.getByText('علامت ارسال‌شده');
-    fireEvent.click(markSentBtn);
-    expect(screen.getByText('ارسال شده')).toBeInTheDocument();
-
-    sessionStorage.removeItem('hamja_admin_auth');
-    localStorage.removeItem('hamja_admin_telegram_sent_v1');
-    global.fetch = originalFetch;
-  });
-
   it('loads MicrosoftClarity on public routes and excludes /admin routes', () => {
     mockPathname = '/';
     const { rerender } = render(<MicrosoftClarity projectId="zlofo70qlj" />);

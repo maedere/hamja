@@ -32,11 +32,6 @@ import {
   Home,
   Compass,
   PauseCircle,
-  Send,
-  Copy,
-  CheckCheck,
-  Download,
-  RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { UserProfile, HostingRequest, RequestStatus } from '@/types/database';
@@ -49,44 +44,6 @@ import {
   extractPhoneAndAddress,
   SingleReviewData,
 } from '@/lib/persian-utils';
-import { getSiteUrl } from '@/lib/seo';
-
-const DEFAULT_OUTREACH_TEMPLATE = `سلام {name} عزیز 🌱
-حساب کاربری شما در سایت هم‌بام آماده است و می‌توانید با اطلاعات زیر وارد شوید:
-
-🌐 لینک ورود به سایت:
-{login_url}
-
-👤 نام کاربری: {username}
-🔑 رمز عبور: {password}
-
-پس از ورود می‌توانید اطلاعات پروفایل خود را ببینید یا تکمیل کنید. خوشحال می‌شویم در هم‌بام همراه‌مان باشید 🤍`;
-
-function formatTelegramPhoneUrl(phone?: string): string | null {
-  if (!phone) return null;
-  const ascii = phone
-    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/[^0-9+]/g, '');
-
-  if (!ascii) return null;
-  let normalized = ascii;
-  if (normalized.startsWith('0098')) {
-    normalized = `+98${normalized.slice(4)}`;
-  } else if (normalized.startsWith('+98')) {
-    normalized = normalized;
-  } else if (normalized.startsWith('98') && normalized.length >= 12) {
-    normalized = `+${normalized}`;
-  } else if (normalized.startsWith('0')) {
-    normalized = `+98${normalized.slice(1)}`;
-  } else if (normalized.startsWith('9') && normalized.length === 10) {
-    normalized = `+98${normalized}`;
-  } else if (!normalized.startsWith('+')) {
-    normalized = `+${normalized}`;
-  }
-
-  return `https://t.me/${normalized}`;
-}
 
 export default function AdminPage() {
   const { usersList, approveUser, rejectUser, switchUser, currentUser, deleteSingleUser, clearAllUsers, refreshUsers } = useAuth();
@@ -98,18 +55,11 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Admin Section & Requests State
-  const [activeSection, setActiveSection] = useState<'users' | 'requests' | 'outreach'>('users');
+  const [activeSection, setActiveSection] = useState<'users' | 'requests'>('users');
   const [requestsList, setRequestsList] = useState<HostingRequest[]>([]);
   const [isLoadingRequests, setIsLoadingRequests] = useState<boolean>(false);
   const [requestStatusFilter, setRequestStatusFilter] = useState<'all' | RequestStatus>('all');
   const [requestSearch, setRequestSearch] = useState('');
-
-  // Telegram Outreach State
-  const [outreachTemplate, setOutreachTemplate] = useState<string>(DEFAULT_OUTREACH_TEMPLATE);
-  const [outreachSearch, setOutreachSearch] = useState('');
-  const [outreachStatusFilter, setOutreachStatusFilter] = useState<'all' | 'unsent' | 'sent'>('all');
-  const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
-  const [copiedUserId, setCopiedUserId] = useState<string | null>(null);
 
   const fetchRequests = async () => {
     setIsLoadingRequests(true);
@@ -141,10 +91,6 @@ export default function AdminPage() {
         const stored = sessionStorage.getItem('hamja_admin_auth');
         if (stored === 'true') {
           setIsAdminAuthenticated(true);
-        }
-        const savedSent = localStorage.getItem('hamja_admin_telegram_sent_v1');
-        if (savedSent) {
-          setSentUserIds(JSON.parse(savedSent));
         }
       }
     } catch (e) {
@@ -189,98 +135,6 @@ export default function AdminPage() {
     if (filterStatus === 'all') return true;
     return u.verification_status === filterStatus;
   });
-
-  const outreachUsers = usersList.filter((u) => Boolean(u.username || u.phone));
-  const outreachCounts = {
-    all: outreachUsers.length,
-    sent: outreachUsers.filter((u) => sentUserIds[u.id]).length,
-    unsent: outreachUsers.filter((u) => !sentUserIds[u.id]).length,
-  };
-
-  const filteredOutreachUsers = outreachUsers.filter((u) => {
-    const isSent = Boolean(sentUserIds[u.id]);
-    const matchesStatus =
-      outreachStatusFilter === 'all' ||
-      (outreachStatusFilter === 'sent' ? isSent : !isSent);
-    const q = outreachSearch.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      u.full_name?.toLowerCase().includes(q) ||
-      u.city?.toLowerCase().includes(q) ||
-      u.username?.toLowerCase().includes(q) ||
-      u.phone?.toLowerCase().includes(q);
-    return matchesStatus && matchesSearch;
-  });
-
-  const persistSentIds = (next: Record<string, boolean>) => {
-    setSentUserIds(next);
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('hamja_admin_telegram_sent_v1', JSON.stringify(next));
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  const toggleUserSent = (userId: string) => {
-    const next = { ...sentUserIds, [userId]: !sentUserIds[userId] };
-    persistSentIds(next);
-  };
-
-  const buildOutreachMessage = (user: UserProfile): string => {
-    const firstName = user.full_name?.trim() || 'دوست عزیز';
-    const loginUrl = `${getSiteUrl()}/register`;
-    return outreachTemplate
-      .replaceAll('{name}', firstName)
-      .replaceAll('{username}', user.username || user.phone || '—')
-      .replaceAll('{password}', user.password || 'ثبت‌نشده')
-      .replaceAll('{login_url}', loginUrl);
-  };
-
-  const copyOutreachMessage = async (user: UserProfile, markAsSent = false) => {
-    const text = buildOutreachMessage(user);
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-      setCopiedUserId(user.id);
-      setTimeout(() => {
-        setCopiedUserId((prev) => (prev === user.id ? null : prev));
-      }, 2200);
-      if (markAsSent && !sentUserIds[user.id]) {
-        persistSentIds({ ...sentUserIds, [user.id]: true });
-      }
-    } catch {
-      setActionNotice('کپی خودکار انجام نشد؛ متن پیام را به صورت دستی انتخاب و کپی کنید.');
-      setTimeout(() => setActionNotice(null), 3000);
-    }
-  };
-
-  const downloadOutreachText = () => {
-    const lines = filteredOutreachUsers.map((u, idx) => {
-      const tgUrl = formatTelegramPhoneUrl(u.phone) || '—';
-      const status = sentUserIds[u.id] ? 'ارسال شده' : 'در انتظار ارسال';
-      return [
-        `==============================`,
-        `${idx + 1}. ${u.full_name} (${u.city || '—'}) | وضعیت: ${status}`,
-        `شماره: ${u.phone || '—'} | لینک تلگرام: ${tgUrl}`,
-        `نام کاربری: ${u.username || '—'} | رمز عبور: ${u.password || '—'}`,
-        `--- متن پیام ---`,
-        buildOutreachMessage(u),
-        ``,
-      ].join('\n');
-    });
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'hambam-telegram-messages.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
 
   const requestCounts = {
     all: requestsList.length,
@@ -544,27 +398,6 @@ export default function AdminPage() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveSection('outreach')}
-            className={`flex-1 py-3 px-4 rounded-2xl text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 ${
-              activeSection === 'outreach'
-                ? 'bg-sky-600 text-white shadow-md'
-                : 'text-gray-600 hover:bg-[#F9F8F6]'
-            }`}
-          >
-            <Send className="w-4 h-4" />
-            <span>پیام تلگرام و اطلاعات ورود ({toPersianDigits(outreachCounts.all)})</span>
-            {outreachCounts.unsent > 0 && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                  activeSection === 'outreach' ? 'bg-white text-sky-700' : 'bg-sky-50 text-sky-700'
-                }`}
-              >
-                {toPersianDigits(outreachCounts.unsent)} باقی‌مانده
-              </span>
-            )}
-          </button>
         </div>
 
         {/* ============================================================== */}
@@ -1303,253 +1136,6 @@ export default function AdminPage() {
                 </p>
               </div>
             )}
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* SECTION 3: TELEGRAM OUTREACH & LOGIN CREDENTIALS               */}
-        {/* ============================================================== */}
-        {activeSection === 'outreach' && (
-          <div className="space-y-6">
-            {/* Template Editor & Guide */}
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#EADFD5] shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <h2 className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
-                    <Send className="w-4 h-4 text-sky-600" />
-                    <span>ارسال اطلاعات ورود اعضا در تلگرام</span>
-                  </h2>
-                  <p className="text-xs text-gray-500 leading-relaxed">
-                    روی دکمه «کپی پیام و باز کردن تلگرام» کنار هر عضو کلیک کنید تا متن پیام آماده کپی شود و صفحه چت تلگرام او باز شود؛ سپس در تلگرام فقط Paste و Send بزنید.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={downloadOutreachText}
-                    className="px-3.5 py-2 bg-[#F9F8F6] hover:bg-gray-100 text-gray-800 border border-[#EADFD5] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#1E5647]" />
-                    <span>دانلود فایل متنی پیام‌ها</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOutreachTemplate(DEFAULT_OUTREACH_TEMPLATE)}
-                    className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>متن پیش‌فرض</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
-                  <span className="font-bold text-gray-700">قالب پیام (متغیرهای قابل استفاده):</span>
-                  <span dir="ltr" className="font-mono text-[11px] text-gray-500">
-                    {'{name}'} · {'{username}'} · {'{password}'} · {'{login_url}'}
-                  </span>
-                </div>
-                <textarea
-                  rows={6}
-                  value={outreachTemplate}
-                  onChange={(e) => setOutreachTemplate(e.target.value)}
-                  className="w-full p-3.5 text-xs bg-[#F9F8F6] border border-[#EADFD5] rounded-2xl outline-none focus:border-sky-500 leading-relaxed"
-                />
-              </div>
-            </div>
-
-            {/* Filters & Search */}
-            <div className="bg-white rounded-3xl p-5 border border-[#EADFD5] shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  <button
-                    type="button"
-                    onClick={() => setOutreachStatusFilter('all')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all shrink-0 ${
-                      outreachStatusFilter === 'all'
-                        ? 'bg-[#1F2937] text-white shadow-sm'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                  >
-                    همه ({toPersianDigits(outreachCounts.all)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOutreachStatusFilter('unsent')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all shrink-0 ${
-                      outreachStatusFilter === 'unsent'
-                        ? 'bg-sky-600 text-white shadow-sm'
-                        : 'bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100'
-                    }`}
-                  >
-                    ارسال‌نشده ({toPersianDigits(outreachCounts.unsent)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOutreachStatusFilter('sent')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all shrink-0 ${
-                      outreachStatusFilter === 'sent'
-                        ? 'bg-[#1E5647] text-white shadow-sm'
-                        : 'bg-[#EBF5F1] text-[#1E5647] border border-[#1E5647]/20 hover:bg-[#d8ece4]'
-                    }`}
-                  >
-                    ارسال‌شده ({toPersianDigits(outreachCounts.sent)})
-                  </button>
-                </div>
-
-                <div className="text-xs text-gray-500 font-bold">
-                  پیشرفت ارسال: {toPersianDigits(outreachCounts.sent)} از {toPersianDigits(outreachCounts.all)}
-                </div>
-              </div>
-
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={outreachSearch}
-                  onChange={(e) => setOutreachSearch(e.target.value)}
-                  placeholder="جستجو بر اساس نام، شهر، شماره تماس یا نام کاربری..."
-                  className="w-full pr-10 pl-4 py-2.5 text-xs bg-[#F9F8F6] border border-[#EADFD5] rounded-xl outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            {/* Outreach Member Cards */}
-            <div className="space-y-4">
-              {filteredOutreachUsers.length > 0 ? (
-                filteredOutreachUsers.map((user, idx) => {
-                  const tgUrl = formatTelegramPhoneUrl(user.phone);
-                  const isSent = Boolean(sentUserIds[user.id]);
-                  const isCopied = copiedUserId === user.id;
-                  const messagePreview = buildOutreachMessage(user);
-
-                  return (
-                    <div
-                      key={user.id}
-                      className={`bg-white rounded-3xl p-5 sm:p-6 border shadow-sm space-y-4 transition-all ${
-                        isSent ? 'border-[#1E5647]/30 bg-[#F7FBF9]' : 'border-[#EADFD5]'
-                      }`}
-                    >
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="flex items-start gap-3.5">
-                          <img
-                            src={getAvatarUrl(user.avatar_url)}
-                            alt={user.full_name}
-                            className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[#EADFD5] bg-[#F4EFEA] shrink-0"
-                          />
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[11px] font-bold text-gray-400">
-                                #{toPersianDigits(idx + 1)}
-                              </span>
-                              <h3 className="text-sm sm:text-base font-black text-gray-900">
-                                {user.full_name}
-                              </h3>
-                              <span className="text-xs text-gray-500 flex items-center gap-1">
-                                <MapPin className="w-3 h-3 text-[#C25E38]" />
-                                {user.city}
-                              </span>
-                              <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                                  isSent
-                                    ? 'bg-[#EBF5F1] text-[#1E5647] border-[#1E5647]/20'
-                                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                                }`}
-                              >
-                                {isSent ? (
-                                  <>
-                                    <CheckCheck className="w-3 h-3" />
-                                    ارسال شده
-                                  </>
-                                ) : (
-                                  <>
-                                    <Clock className="w-3 h-3" />
-                                    در انتظار ارسال
-                                  </>
-                                )}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600 pt-0.5">
-                              {user.phone && (
-                                <span dir="ltr" className="font-mono bg-gray-100 px-2 py-0.5 rounded-lg">
-                                  📱 {user.phone}
-                                </span>
-                              )}
-                              {user.username && (
-                                <span dir="ltr" className="font-mono bg-sky-50 text-sky-900 px-2 py-0.5 rounded-lg border border-sky-200">
-                                  user: {user.username}
-                                </span>
-                              )}
-                              {user.password && (
-                                <span dir="ltr" className="font-mono bg-amber-50 text-amber-900 px-2 py-0.5 rounded-lg border border-amber-200">
-                                  pass: {user.password}
-                                </span>
-                              )}
-                              {user.instagram && (
-                                <span dir="ltr" className="font-mono text-pink-700">
-                                  @{user.instagram}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => copyOutreachMessage(user, false)}
-                            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-                              isCopied
-                                ? 'bg-[#EBF5F1] text-[#1E5647] border-[#1E5647]/30'
-                                : 'bg-white hover:bg-gray-50 text-gray-800 border-gray-200'
-                            }`}
-                          >
-                            {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            <span>{isCopied ? 'کپی شد!' : 'کپی پیام'}</span>
-                          </button>
-
-                          {tgUrl && (
-                            <a
-                              href={tgUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => copyOutreachMessage(user, true)}
-                              className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>کپی پیام و باز کردن تلگرام</span>
-                            </a>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => toggleUserSent(user.id)}
-                            className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-colors border ${
-                              isSent
-                                ? 'bg-white hover:bg-gray-100 text-gray-600 border-gray-200'
-                                : 'bg-[#EBF5F1] hover:bg-[#d8ece4] text-[#1E5647] border-[#1E5647]/20'
-                            }`}
-                          >
-                            {isSent ? 'برگرداندن' : 'علامت ارسال‌شده'}
-                          </button>
-                        </div>
-                      </div>
-
-                      <pre className="whitespace-pre-wrap font-sans text-xs text-gray-700 leading-relaxed bg-[#F9F8F6] border border-[#EADFD5] rounded-2xl p-3.5">
-                        {messagePreview}
-                      </pre>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="bg-white rounded-3xl p-12 text-center border border-[#EADFD5] space-y-2">
-                  <p className="text-sm font-bold text-gray-700">کاربری با این فیلتر یافت نشد</p>
-                </div>
-              )}
-            </div>
           </div>
         )}
       </div>
