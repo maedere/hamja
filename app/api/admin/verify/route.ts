@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { updateUser } from '@/lib/db';
 import { VerificationStatus } from '@/types/database';
 import { notifyAdminVerificationSubmitted } from '@/lib/admin-email';
+import { getAdminSession, getUserSession, sanitizeUserForSelfOrAdmin } from '@/lib/security';
 
 export async function POST(req: Request) {
   try {
@@ -14,9 +15,26 @@ export async function POST(req: Request) {
       );
     }
 
+    const adminSession = getAdminSession(req);
+    const userSession = getUserSession(req);
+
     let updates: any = {};
 
     if (action === 'submit_docs') {
+      if (!adminSession && (!userSession || userSession.uid !== userId)) {
+        return NextResponse.json(
+          { success: false, error: 'برای ارسال مدارک هویتی ابتدا وارد حساب کاربری خود شوید.' },
+          { status: 401 }
+        );
+      }
+
+      if (!docs?.nationalCardUrl || !docs?.selfieWithCardUrl) {
+        return NextResponse.json(
+          { success: false, error: 'ارسال تصویر کارت ملی و سلفی همراه با کارت الزامی است.' },
+          { status: 400 }
+        );
+      }
+
       updates = {
         verification_status: 'pending',
         is_identity_verified: false,
@@ -29,12 +47,24 @@ export async function POST(req: Request) {
         },
       };
     } else if (action === 'approve') {
+      if (!adminSession) {
+        return NextResponse.json(
+          { success: false, error: 'دسترسی غیرمجاز. تایید هویت فقط توسط ادمین مجاز است.' },
+          { status: 403 }
+        );
+      }
       updates = {
         verification_status: 'approved' as VerificationStatus,
         is_identity_verified: true,
         rejection_reason: undefined,
       };
     } else if (action === 'reject') {
+      if (!adminSession) {
+        return NextResponse.json(
+          { success: false, error: 'دسترسی غیرمجاز. رد مدارک فقط توسط ادمین مجاز است.' },
+          { status: 403 }
+        );
+      }
       updates = {
         verification_status: 'rejected' as VerificationStatus,
         is_identity_verified: false,
@@ -52,6 +82,12 @@ export async function POST(req: Request) {
     }
 
     const updatedUser = await updateUser(userId, updates);
+    if (!updatedUser) {
+      return NextResponse.json(
+        { success: false, error: 'کاربر یافت نشد.' },
+        { status: 404 }
+      );
+    }
 
     if (action === 'submit_docs' && updatedUser) {
       await notifyAdminVerificationSubmitted(updatedUser, docs).catch((err) =>
@@ -59,7 +95,10 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ success: true, user: updatedUser });
+    return NextResponse.json({
+      success: true,
+      user: sanitizeUserForSelfOrAdmin(updatedUser),
+    });
   } catch (error: any) {
     console.error('API POST /api/admin/verify error:', error);
     return NextResponse.json(

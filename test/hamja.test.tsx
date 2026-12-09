@@ -637,6 +637,12 @@ describe('Hamja Components & Core Features Test Suite', () => {
 
     const originalFetch = global.fetch;
     global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/api/admin/auth')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, authenticated: true }),
+        });
+      }
       if (url.includes('/api/users')) {
         return Promise.resolve({
           ok: true,
@@ -651,8 +657,6 @@ describe('Hamja Components & Core Features Test Suite', () => {
       }
       return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
     });
-
-    sessionStorage.setItem('hamja_admin_auth', 'true');
 
     render(
       <AuthProvider>
@@ -674,7 +678,6 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(screen.getByText('در انتظار پاسخ · هنوز تکمیل نشده')).toBeInTheDocument();
     expect(screen.getByText('اقامت هنوز تکمیل نشده است')).toBeInTheDocument();
 
-    sessionStorage.removeItem('hamja_admin_auth');
     global.fetch = originalFetch;
   });
 

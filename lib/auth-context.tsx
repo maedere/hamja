@@ -124,8 +124,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoaded(true);
       refreshUsers();
+
+      // Sync HttpOnly user session from server (and clear stale pre-cookie localStorage if server explicitly rejects)
+      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+        fetch('/api/auth/me', { cache: 'no-store' })
+          .then(async (res) => {
+            try {
+              const data = await res.json();
+              if (res.ok && data.authenticated && data.user) {
+                saveCurrentUser(data.user);
+              } else if (res.status === 401 && data?.code === 'SESSION_REQUIRED') {
+                saveCurrentUser(null);
+              }
+            } catch {
+              // ignore non-JSON test mocks
+            }
+          })
+          .catch(() => {
+            // ignore offline / test environment errors
+          });
+      }
     }
-  }, [refreshUsers]);
+  }, [refreshUsers, saveCurrentUser]);
 
   const isUsernameTaken = useCallback(
     (username: string): boolean => {
@@ -209,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           saveCurrentUser(result.user);
           await refreshUsers();
           return { success: true };
-        } else if (res.status === 400 || res.status === 401 || res.status === 404) {
+        } else if (res.status === 400 || res.status === 401 || res.status === 404 || res.status === 429) {
           return { success: false, error: result.error || 'اطلاعات ورود نادرست است.' };
         }
       } catch (e) {
@@ -239,6 +259,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     saveCurrentUser(null);
+    if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {
+        // ignore
+      });
+    }
   };
 
   const submitVerification = async (nationalCardUrl: string, selfieWithCardUrl: string) => {
@@ -362,6 +387,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const target = usersList.find((u) => u.id === userId);
     if (target) {
       saveCurrentUser(target);
+      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+        fetch('/api/admin/impersonate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId }),
+        })
+          .then(async (res) => {
+            if (res.ok) {
+              const data = await res.json();
+              if (data.success && data.user) {
+                saveCurrentUser(data.user);
+              }
+            }
+          })
+          .catch(() => {
+            // ignore
+          });
+      }
     }
   };
 
@@ -377,11 +420,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
       try {
-        await fetch(`/api/users/${currentUser.id}`, {
+        const res = await fetch(`/api/users/${currentUser.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
         });
+        if (res.ok) {
+          const result = await res.json();
+          if (result.user) {
+            saveCurrentUser(result.user);
+          }
+        }
         await refreshUsers();
       } catch (e) {
         console.error('Failed to sync profile update with database', e);

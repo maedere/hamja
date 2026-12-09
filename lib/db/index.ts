@@ -4,6 +4,7 @@ import { UserProfile, HostingRequest, RequestStatus } from '@/types/database';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 
 import { getSupabaseUrl, getSupabaseAnonKey, getSupabaseServiceRoleKey } from '@/lib/supabase/config';
+import { normalizeIranianPhone, toEnglishDigitsServer } from '@/lib/security';
 
 const DB_FILE_PATH = path.join(process.cwd(), 'data', 'hamja_db.json');
 
@@ -194,14 +195,31 @@ export async function getUserById(id: string): Promise<UserProfile | null> {
   return db.users.find((u) => u.id === id) || null;
 }
 
+function sanitizePostgrestValue(val: string): string {
+  return val.replace(/[,()\\"]/g, '').trim();
+}
+
 export async function getUserByUsername(identifier: string): Promise<UserProfile | null> {
-  const clean = identifier.trim().toLowerCase();
+  const english = toEnglishDigitsServer(identifier).trim().toLowerCase();
+  const clean = sanitizePostgrestValue(english);
+  if (!clean) return null;
+
+  const normalizedPhone = normalizeIranianPhone(english);
   const supabase = getSupabase();
   if (supabase) {
+    const orParts = [
+      `username.ilike.${clean}`,
+      `phone.eq.${clean}`,
+      `instagram.ilike.${clean}`,
+    ];
+    if (normalizedPhone && normalizedPhone !== clean) {
+      orParts.push(`phone.eq.${normalizedPhone}`);
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
-      .or(`username.ilike.${clean},phone.eq.${clean},instagram.ilike.${clean}`)
+      .or(orParts.join(','))
       .limit(1);
 
     if (data && data.length > 0) {
@@ -218,10 +236,50 @@ export async function getUserByUsername(identifier: string): Promise<UserProfile
     db.users.find(
       (u) =>
         u.username?.toLowerCase() === clean ||
-        u.phone?.replace(/\s+/g, '') === clean ||
+        (u.phone &&
+          (u.phone.replace(/\s+/g, '') === clean ||
+            (normalizedPhone && normalizeIranianPhone(u.phone) === normalizedPhone))) ||
         u.instagram?.toLowerCase() === clean
     ) || null
   );
+}
+
+export async function getUserByPhone(phone: string): Promise<UserProfile | null> {
+  const normalized = normalizeIranianPhone(phone);
+  if (!normalized) return null;
+
+  const supabase = getSupabase();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('phone', normalized)
+      .limit(1);
+
+    if (data && data.length > 0) {
+      return deserializeProfileFromSupabase(data[0]);
+    }
+
+    // Also check if legacy formatting exists in Supabase
+    const { data: allData, error: allError } = await supabase
+      .from('profiles')
+      .select('id, phone');
+
+    if (!allError && allData) {
+      const matched = allData.find((row: any) => normalizeIranianPhone(row.phone) === normalized);
+      if (matched?.id) {
+        return getUserById(matched.id);
+      }
+      return null;
+    }
+
+    if (!error) {
+      return null;
+    }
+  }
+
+  const db = await ensureLocalDb();
+  return db.users.find((u) => u.phone && normalizeIranianPhone(u.phone) === normalized) || null;
 }
 
 export async function createUser(profile: UserProfile): Promise<UserProfile> {
@@ -380,6 +438,28 @@ export async function getAllRequests(): Promise<HostingRequest[]> {
 
   const db = await ensureLocalDb();
   return db.requests.filter((r) => r.status !== 'deleted');
+}
+
+export async function getRequestById(id: string): Promise<HostingRequest | null> {
+  const supabase = getSupabase();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('hosting_requests')
+      .select('*')
+      .eq('id', id)
+      .neq('status', 'deleted')
+      .maybeSingle();
+
+    if (data) {
+      return data as HostingRequest;
+    }
+    if (!error) {
+      return null;
+    }
+  }
+
+  const db = await ensureLocalDb();
+  return db.requests.find((r) => r.id === id && r.status !== 'deleted') || null;
 }
 
 export async function createRequest(req: HostingRequest): Promise<HostingRequest> {

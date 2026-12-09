@@ -210,10 +210,12 @@ export default function RegisterPage() {
     setPhone(clean);
     if (!clean) {
       setPhoneError(null);
-    } else if (!clean.startsWith('0')) {
-      setPhoneError('شماره تماس باید با ۰ شروع شود (مانند 09123456789).');
+    } else if (!clean.startsWith('09')) {
+      setPhoneError('شماره موبایل باید با ۰۹ شروع شود (مانند 09123456789).');
     } else if (clean.length !== 11) {
       setPhoneError('شماره تماس باید دقیقاً ۱۱ رقم باشد.');
+    } else if (/^09(\d)\1{8}$/.test(clean) || clean === '09123456789' || clean === '09987654321' || clean === '09012345678') {
+      setPhoneError('لطفاً شماره موبایل واقعی خود را وارد کنید (شماره‌های آزمایشی مجاز نیستند).');
     } else {
       setPhoneError(null);
     }
@@ -273,12 +275,20 @@ export default function RegisterPage() {
         return;
       }
       const normalizedPhone = toEnglishDigits(phone).trim();
-      if (!/^0\d{10}$/.test(normalizedPhone)) {
+      if (
+        !/^09\d{9}$/.test(normalizedPhone) ||
+        /^09(\d)\1{8}$/.test(normalizedPhone) ||
+        normalizedPhone === '09123456789' ||
+        normalizedPhone === '09987654321' ||
+        normalizedPhone === '09012345678'
+      ) {
         const msg = !normalizedPhone
-          ? 'وارد کردن شماره همراه الزامی است (۱۱ رقم و با ۰ شروع شود).'
-          : !normalizedPhone.startsWith('0')
-          ? 'شماره همراه باید با ۰ شروع شود (مانند 09123456789).'
-          : 'شماره همراه باید دقیقاً ۱۱ رقم باشد (مانند 09123456789).';
+          ? 'وارد کردن شماره همراه الزامی است (۱۱ رقم و با ۰۹ شروع شود).'
+          : !normalizedPhone.startsWith('09')
+          ? 'شماره همراه باید با ۰۹ شروع شود (مانند 09123456789).'
+          : normalizedPhone.length !== 11
+          ? 'شماره همراه باید دقیقاً ۱۱ رقم باشد (مانند 09123456789).'
+          : 'لطفاً شماره موبایل واقعی خود را وارد کنید (شماره‌های آزمایشی یا تکراری مجاز نیستند).';
         setPhoneError(msg);
         alert(msg);
         return;

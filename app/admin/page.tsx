@@ -53,6 +53,7 @@ export default function AdminPage() {
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
   // Admin Section & Requests State
   const [activeSection, setActiveSection] = useState<'users' | 'requests'>('users');
@@ -81,41 +82,69 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    refreshUsers();
-    fetchRequests();
-  }, [refreshUsers]);
-
-  useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const stored = sessionStorage.getItem('hamja_admin_auth');
-        if (stored === 'true') {
-          setIsAdminAuthenticated(true);
+    let isMounted = true;
+    const checkAdminSession = async () => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+          const res = await fetch('/api/admin/auth', { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            if (isMounted && data.authenticated) {
+              setIsAdminAuthenticated(true);
+            }
+          }
         }
+      } catch (e) {
+        // ignore
       }
-    } catch (e) {
-      // ignore
-    }
+    };
+    checkAdminSession();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isAdminAuthenticated) {
+      refreshUsers();
+      fetchRequests();
+    }
+  }, [isAdminAuthenticated, refreshUsers]);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (adminUsername.trim() === 'admin' && adminPassword === 'hamja_admin_1405') {
-      setIsAdminAuthenticated(true);
-      setLoginError(null);
-      try {
-        sessionStorage.setItem('hamja_admin_auth', 'true');
-      } catch (e) {}
-    } else {
-      setLoginError('نام کاربری یا رمز عبور ادمین نادرست است.');
+    setLoginError(null);
+    setIsLoggingIn(true);
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: adminUsername.trim(),
+          password: adminPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsAdminAuthenticated(true);
+        setAdminPassword('');
+      } else {
+        setLoginError(data.error || 'نام کاربری یا رمز عبور ادمین نادرست است.');
+      }
+    } catch {
+      setLoginError('خطا در برقراری ارتباط با سرور احراز هویت ادمین.');
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
     setIsAdminAuthenticated(false);
     try {
-      sessionStorage.removeItem('hamja_admin_auth');
-    } catch (e) {}
+      await fetch('/api/admin/auth', { method: 'DELETE' });
+    } catch {
+      // ignore
+    }
   };
 
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -261,10 +290,11 @@ export default function AdminPage() {
 
             <button
               type="submit"
-              className="w-full py-3.5 bg-[#1E5647] hover:bg-[#153e33] text-white font-bold rounded-2xl text-sm shadow-md transition-all flex items-center justify-center gap-2"
+              disabled={isLoggingIn}
+              className="w-full py-3.5 bg-[#1E5647] hover:bg-[#153e33] disabled:opacity-60 text-white font-bold rounded-2xl text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
               <Lock className="w-4 h-4" />
-              <span>ورود به پنل ادمین</span>
+              <span>{isLoggingIn ? 'در حال بررسی...' : 'ورود به پنل ادمین'}</span>
             </button>
           </form>
 
