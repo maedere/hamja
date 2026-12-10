@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X, User, Heart, Globe, Compass, Check, Plus, MapPin, Briefcase } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, User, Heart, Globe, Compass, Check, Plus, MapPin, Briefcase, Camera, Trash2 } from 'lucide-react';
 import { UserProfile } from '@/types/database';
 import { useAuth } from '@/lib/auth-context';
-import { parsePersianNumber } from '@/lib/persian-utils';
+import { parsePersianNumber, DEFAULT_AVATAR, getAvatarUrl } from '@/lib/persian-utils';
+import { compressAvatarFile } from '@/lib/image-utils';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -51,7 +52,11 @@ const PRESET_DESTINATIONS = [
 
 export default function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const { currentUser, updateUserProfile } = useAuth();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [isProcessingAvatar, setIsProcessingAvatar] = useState(false);
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
   const [city, setCity] = useState('');
@@ -71,6 +76,8 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
 
   useEffect(() => {
     if (currentUser) {
+      setAvatarUrl(currentUser.avatar_url || DEFAULT_AVATAR);
+      setAvatarError(null);
       setFullName(currentUser.full_name || '');
       setAge(currentUser.age !== undefined && currentUser.age !== null ? currentUser.age.toString() : '');
       setCity(currentUser.city || '');
@@ -87,6 +94,22 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
   }, [currentUser, isOpen]);
 
   if (!isOpen || !currentUser) return null;
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    setIsProcessingAvatar(true);
+    try {
+      const compressed = await compressAvatarFile(file);
+      setAvatarUrl(compressed);
+    } catch (err: any) {
+      setAvatarError(err?.message || 'خطا در انتخاب تصویر پروفایل.');
+    } finally {
+      setIsProcessingAvatar(false);
+      e.target.value = '';
+    }
+  };
 
   const toggleInterest = (tag: string) => {
     setInterests((prev) =>
@@ -130,12 +153,13 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedAge = parsePersianNumber(age);
     const parsedGuests = parsePersianNumber(targetGuestsCount);
 
-    updateUserProfile({
+    await updateUserProfile({
+      avatar_url: avatarUrl || DEFAULT_AVATAR,
       full_name: fullName.trim() || currentUser.full_name,
       age: parsedAge,
       city: city.trim() || currentUser.city,
@@ -157,6 +181,8 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
     }, 600);
   };
 
+  const isCustomAvatar = Boolean(avatarUrl && getAvatarUrl(avatarUrl) !== DEFAULT_AVATAR);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-2xl max-h-[90vh] bg-white rounded-3xl shadow-2xl overflow-hidden border border-[#EADFD5] flex flex-col text-right">
@@ -168,7 +194,7 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
             </div>
             <div>
               <h2 className="text-base font-bold text-gray-900">ویرایش مشخصات پروفایل</h2>
-              <p className="text-xs text-gray-500">مشخصات فردی، سن، علاقه‌مندی‌ها و زبان‌ها را بروزرسانی کنید</p>
+              <p className="text-xs text-gray-500">عکس پروفایل، مشخصات فردی، سن، علاقه‌مندی‌ها و زبان‌ها را بروزرسانی کنید</p>
             </div>
           </div>
           <button
@@ -181,6 +207,76 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-6 flex-1">
+          {/* Section: Avatar Picker */}
+          <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#FBF4F0]/70 p-4 rounded-2xl border border-[#C25E38]/15">
+            <input
+              type="file"
+              ref={avatarInputRef}
+              accept="image/*"
+              aria-label="آپلود عکس پروفایل در مودال ویرایش"
+              className="hidden"
+              onChange={handleAvatarFileChange}
+            />
+
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              className="relative w-20 h-20 rounded-2xl bg-[#FAF7F4] border-2 border-dashed border-[#C25E38]/40 flex items-center justify-center shadow-xs hover:border-[#C25E38] transition-all overflow-hidden shrink-0 group"
+              title="انتخاب یا تغییر عکس پروفایل"
+            >
+              <img
+                src={getAvatarUrl(avatarUrl)}
+                alt={currentUser.full_name}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera className="w-5 h-5 text-white drop-shadow" />
+              </div>
+            </button>
+
+            <div className="flex-1 text-center sm:text-right space-y-2">
+              <div>
+                <span className="text-xs font-bold text-gray-800 block">عکس پروفایل شما</span>
+                <p className="text-[11px] text-gray-500 leading-relaxed">
+                  داشتن عکس واقعی باعث اعتماد بیشتر میزبانان و مسافران هم‌بام به پروفایل شما می‌شود.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <button
+                  type="button"
+                  disabled={isProcessingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="px-3.5 py-1.5 bg-[#C25E38] hover:bg-[#A84E2D] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-xs"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>
+                    {isProcessingAvatar
+                      ? 'در حال آماده‌سازی...'
+                      : isCustomAvatar
+                      ? 'تغییر عکس پروفایل'
+                      : 'انتخاب عکس پروفایل'}
+                  </span>
+                </button>
+                {isCustomAvatar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvatarUrl(DEFAULT_AVATAR);
+                      setAvatarError(null);
+                    }}
+                    className="px-3 py-1.5 bg-white hover:bg-rose-50 text-gray-600 hover:text-rose-600 border border-gray-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>حذف عکس</span>
+                  </button>
+                )}
+              </div>
+              {avatarError && (
+                <span className="text-[11px] text-red-600 font-semibold block">{avatarError}</span>
+              )}
+            </div>
+          </div>
+
           {/* Section: Basic info */}
           <div className="space-y-4">
             <h3 className="text-xs font-bold text-gray-500 pb-1 border-b border-gray-100 flex items-center gap-1.5">

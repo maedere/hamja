@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -36,13 +36,31 @@ import { useAuth } from '@/lib/auth-context';
 import VerificationModal from '@/components/modals/VerificationModal';
 import EditProfileModal from '@/components/modals/EditProfileModal';
 import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
+import { compressAvatarFile } from '@/lib/image-utils';
 
 export default function ProfilePage() {
-  const { currentUser, isLoggedIn, logout, pauseAccount, reactivateAccount } = useAuth();
+  const { currentUser, isLoggedIn, logout, pauseAccount, reactivateAccount, updateUserProfile } = useAuth();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
   const [isUpdatingPause, setIsUpdatingPause] = useState(false);
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+
+  const handleQuickAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUpdatingAvatar(true);
+    try {
+      const compressed = await compressAvatarFile(file);
+      await updateUserProfile({ avatar_url: compressed });
+    } catch (err: any) {
+      alert(err?.message || 'خطا در تغییر عکس پروفایل.');
+    } finally {
+      setIsUpdatingAvatar(false);
+      e.target.value = '';
+    }
+  };
 
   // If user is not logged in
   if (!isLoggedIn || !currentUser) {
@@ -344,12 +362,48 @@ export default function ProfilePage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 -mt-16 sm:-mt-20 mb-8 pb-6 border-b border-gray-100">
               {/* User Avatar + Identity Info */}
               <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-right">
-                <div className="relative shrink-0">
-                  <img
-                    src={getAvatarUrl(currentUser.avatar_url)}
-                    alt={currentUser.full_name}
-                    className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl object-cover border-4 border-white shadow-xl bg-[#F4EFEA]"
+                <div className="relative shrink-0 group">
+                  <input
+                    type="file"
+                    ref={avatarInputRef}
+                    accept="image/*"
+                    aria-label="تغییر سریع عکس پروفایل"
+                    className="hidden"
+                    onChange={handleQuickAvatarChange}
                   />
+                  <button
+                    type="button"
+                    disabled={isUpdatingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    title="تغییر یا آپلود عکس پروفایل"
+                    className="relative block rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-[#F4EFEA] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C25E38]"
+                  >
+                    <img
+                      src={getAvatarUrl(currentUser.avatar_url)}
+                      alt={currentUser.full_name}
+                      className="w-28 h-28 sm:w-36 sm:h-36 object-cover"
+                    />
+                    <div
+                      className={`absolute inset-0 bg-black/35 flex flex-col items-center justify-center text-white transition-opacity ${
+                        isUpdatingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      <Camera className="w-6 h-6 mb-1" />
+                      <span className="text-[11px] font-bold">
+                        {isUpdatingAvatar ? 'در حال ذخیره...' : 'تغییر عکس'}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isUpdatingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    title="تغییر یا آپلود عکس پروفایل"
+                    aria-label="تغییر عکس پروفایل"
+                    className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-[#C25E38] hover:bg-[#A84E2D] text-white flex items-center justify-center border-2 border-white shadow-md transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4" />
+                  </button>
                   {currentUser.is_identity_verified && (
                     <div
                       title="هویت تأیید شده"

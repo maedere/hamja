@@ -942,5 +942,86 @@ describe('Hamja Components & Core Features Test Suite', () => {
     global.fetch = originalFetch;
     window.alert = originalAlert;
   });
+
+  it('allows logged-in users to upload or change their avatar from ProfilePage and EditProfileModal', async () => {
+    const userWithoutPhoto = {
+      id: 'user-no-avatar',
+      username: 'noavatar_user',
+      full_name: 'بهرام حسینی',
+      city: 'تهران',
+      role: 'both' as const,
+      hosting_status: 'ready_for_hosting' as const,
+      verification_status: 'approved' as const,
+      is_identity_verified: true,
+      avatar_url: '/images/default-avatar.png',
+      member_since_year: '۱۴۰۵',
+      response_rate_percent: 100,
+      hosting_count: 0,
+    };
+
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(userWithoutPhoto));
+    window.localStorage.setItem('hamja_all_users_clean_v1', JSON.stringify([userWithoutPhoto]));
+
+    const originalFetch = global.fetch;
+    const putPayloads: Record<string, unknown>[] = [];
+    let currentMockUser = { ...userWithoutPhoto };
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: true, user: currentMockUser }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/users/') && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body || '{}'));
+        putPayloads.push(body);
+        currentMockUser = { ...currentMockUser, ...body };
+        return new Response(JSON.stringify({ success: true, user: currentMockUser }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [currentMockUser] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <ProfilePage />
+      </AuthProvider>
+    );
+
+    const quickUploadInput = await screen.findByLabelText('تغییر سریع عکس پروفایل');
+    const file1 = new File(['dummy-image-bytes'], 'avatar1.png', { type: 'image/png' });
+    fireEvent.change(quickUploadInput, { target: { files: [file1] } });
+
+    await waitFor(() => {
+      expect(
+        putPayloads.some(
+          (p) => typeof p.avatar_url === 'string' && p.avatar_url.startsWith('data:image/png;base64,')
+        )
+      ).toBe(true);
+    });
+
+    // Also open EditProfileModal and verify avatar section is present
+    fireEvent.click(screen.getByText('ویرایش مشخصات'));
+    expect(await screen.findByText('عکس پروفایل شما')).toBeInTheDocument();
+    expect(screen.getByLabelText('آپلود عکس پروفایل در مودال ویرایش')).toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
 });
 

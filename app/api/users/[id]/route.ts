@@ -159,6 +159,37 @@ export async function PUT(
       updates.phone = phoneCheck.normalized;
     }
 
+    // Validate avatar_url if updated
+    if (updates.avatar_url !== undefined) {
+      if (typeof updates.avatar_url !== 'string') {
+        return NextResponse.json(
+          { success: false, error: 'فرمت تصویر پروفایل معتبر نیست.' },
+          { status: 400 }
+        );
+      }
+      const cleanAvatar = updates.avatar_url.trim();
+      if (!cleanAvatar) {
+        updates.avatar_url = '/images/default-avatar.png';
+      } else if (cleanAvatar.length > 1_500_000) {
+        return NextResponse.json(
+          { success: false, error: 'حجم تصویر پروفایل بیش از حد مجاز است.' },
+          { status: 400 }
+        );
+      } else if (
+        !cleanAvatar.startsWith('data:image/') &&
+        !cleanAvatar.startsWith('/images/') &&
+        !cleanAvatar.startsWith('https://') &&
+        !cleanAvatar.startsWith('http://')
+      ) {
+        return NextResponse.json(
+          { success: false, error: 'آدرس یا فرمت تصویر پروفایل معتبر نیست.' },
+          { status: 400 }
+        );
+      } else {
+        updates.avatar_url = cleanAvatar;
+      }
+    }
+
     const updatedUser = await updateUser(id, updates);
 
     if (!updatedUser) {
