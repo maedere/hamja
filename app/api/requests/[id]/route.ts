@@ -67,6 +67,15 @@ export async function PATCH(
             { status: 403 }
           );
         }
+        if (actor.verification_status !== 'approved' && !actor.is_identity_verified) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'برای تأیید یا رد درخواست ابتدا باید احراز هویت خود را تکمیل کنید.',
+            },
+            { status: 403 }
+          );
+        }
         if (existing.status !== 'pending') {
           return NextResponse.json(
             { success: false, error: 'این درخواست قبلاً تعیین وضعیت شده است.' },

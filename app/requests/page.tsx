@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Compass,
   Bed,
+  AlertCircle,
 } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -47,7 +48,7 @@ import {
 type StatusFilterType = 'all' | 'pending' | 'accepted' | 'completed' | 'declined';
 
 export default function RequestsPage() {
-  const { currentUser, isVerified, refreshRequestsCount, markRequestsAsSeen } = useAuth();
+  const { currentUser, usersList, isVerified, refreshRequestsCount, markRequestsAsSeen } = useAuth();
   const [activeTab, setActiveTab] = useState<'sent' | 'received'>('sent');
   const [statusFilter, setStatusFilter] = useState<StatusFilterType>('all');
 
@@ -194,6 +195,16 @@ export default function RequestsPage() {
 
   // Open Decline Modal
   const handleOpenDecline = (req: HostingRequest) => {
+    if (currentUser?.verification_status !== 'approved') {
+      if (currentUser?.verification_status === 'pending') {
+        alert(
+          'مدارک هویتی شما بارگذاری شده و در حال بررسی است. پس از تأیید نهایی احراز هویت توسط مدیر، امکان تأیید یا رد درخواست فعال خواهد شد.'
+        );
+      } else {
+        setShowVerifyModal(true);
+      }
+      return;
+    }
     setActiveDeclineReq(req);
   };
 
@@ -472,6 +483,13 @@ export default function RequestsPage() {
                   const otherName = amISender ? req.receiver_name : req.sender_name;
                   const otherAvatar = amISender ? req.receiver_avatar : req.sender_avatar;
                   const otherCity = amISender ? req.receiver_city : req.sender_city;
+                  const otherUserId = amISender ? req.receiver_id : req.sender_id;
+                  const otherUser = usersList.find((u) => u.id === otherUserId);
+                  const isOtherUnverified = Boolean(
+                    otherUser &&
+                      !otherUser.is_identity_verified &&
+                      otherUser.verification_status !== 'approved'
+                  );
 
                   const rawMeta = extractPhoneAndAddress(req.exact_address_unlocked);
                   const isUnlocked = req.status === 'accepted' || req.status === 'completed';
@@ -925,6 +943,21 @@ export default function RequestsPage() {
                                 : 'رد محترمانه درخواست با ذکر علت'}
                             </span>
                           </button>
+                        </div>
+                      )}
+
+                      {/* Unverified Recipient Notice (Sent Pending Requests) */}
+                      {amISender && req.status === 'pending' && isOtherUnverified && (
+                        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5 leading-relaxed">
+                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <span className="font-bold text-amber-900 block">
+                              کاربر مقابل هنوز احراز هویت نشده است
+                            </span>
+                            <p className="text-[11px] text-amber-800 leading-relaxed">
+                              درخواست شما ارسال شده است و {otherName} پس از تکمیل احراز هویت می‌تواند درخواست شما را تأیید یا رد کند.
+                            </p>
+                          </div>
                         </div>
                       )}
                     </div>

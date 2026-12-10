@@ -1023,5 +1023,104 @@ describe('Hamja Components & Core Features Test Suite', () => {
 
     global.fetch = originalFetch;
   });
+
+  it('shows unverified-recipient notice in HostingRequestModal and RequestsPage when a verified user requests an unverified user', async () => {
+    const maryamVerified = {
+      ...MOCK_PROFILES[0],
+      id: 'maryam-verified-1',
+      full_name: 'مریم رضایی',
+      username: 'maryam_v',
+      verification_status: 'approved' as const,
+      is_identity_verified: true,
+    };
+    const mohsenUnverified = {
+      ...MOCK_PROFILES[1],
+      id: 'mohsen-unverified-1',
+      full_name: 'محسن کریمی',
+      username: 'mohsen_u',
+      verification_status: 'unverified' as const,
+      is_identity_verified: false,
+    };
+
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(maryamVerified));
+    window.localStorage.setItem(
+      'hamja_all_users_clean_v1',
+      JSON.stringify([maryamVerified, mohsenUnverified])
+    );
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: true, user: maryamVerified }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(
+          JSON.stringify({ success: true, users: [maryamVerified, mohsenUnverified] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            requests: [
+              {
+                id: 'req-maryam-to-mohsen',
+                sender_id: maryamVerified.id,
+                sender_name: maryamVerified.full_name,
+                sender_city: maryamVerified.city,
+                receiver_id: mohsenUnverified.id,
+                receiver_name: mohsenUnverified.full_name,
+                receiver_city: mohsenUnverified.city,
+                start_date: '1405/10/10',
+                end_date: '1405/10/12',
+                guest_count: 1,
+                message: 'سلام محسن جان',
+                status: 'pending',
+                request_type: 'stay_request',
+                created_at: new Date().toISOString(),
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const { unmount } = render(
+      <AuthProvider>
+        <HostingRequestModal
+          isOpen={true}
+          onClose={vi.fn()}
+          host={mohsenUnverified}
+          mode="request_stay"
+        />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText('کاربر مقابل هنوز احراز هویت نشده است')).toBeInTheDocument();
+    expect(
+      screen.getByText(/پس از احراز هویت می‌تواند درخواستتان را تأیید یا رد کند/)
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AuthProvider>
+        <RequestsPage />
+      </AuthProvider>
+    );
+
+    expect(await screen.findByText('کاربر مقابل هنوز احراز هویت نشده است')).toBeInTheDocument();
+    expect(
+      screen.getByText(/محسن کریمی پس از تکمیل احراز هویت می‌تواند درخواست شما را تأیید یا رد کند/)
+    ).toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
 });
 

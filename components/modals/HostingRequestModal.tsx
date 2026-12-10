@@ -165,6 +165,9 @@ export default function HostingRequestModal({
   const capabilities = getInteractionCapabilities(currentUser, host);
   const isSelf = capabilities.isSelf;
   const isOffering = mode === 'offer_hosting';
+  const isTargetVerified = Boolean(
+    host.is_identity_verified || host.verification_status === 'approved'
+  );
 
   if (isSelf) {
     return (
@@ -637,6 +640,21 @@ export default function HostingRequestModal({
             </span>
           </div>
 
+          {/* Unverified Target User Notice */}
+          {!isTargetVerified && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2.5 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <span className="font-bold text-amber-900 block">
+                  کاربر مقابل هنوز احراز هویت نشده است
+                </span>
+                <span>
+                  درخواست شما ارسال می‌شود و {host.full_name} پس از احراز هویت می‌تواند درخواستتان را تأیید یا رد کند.
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Submit Button */}
           <button
             type="submit"
@@ -664,8 +682,10 @@ export default function HostingRequestModal({
             <h4 className="text-xl font-bold text-gray-800">
               {isOffering ? 'پیشنهاد میزبانی شما با موفقیت ارسال شد!' : 'درخواست شما با موفقیت ارسال شد!'}
             </h4>
-            <p className="text-xs sm:text-sm text-gray-600 mt-2">
-              {isOffering
+            <p className="text-xs sm:text-sm text-gray-600 mt-2 max-w-sm leading-relaxed">
+              {!isTargetVerified
+                ? `کاربر مقابل (${host.full_name}) هنوز احراز هویت نشده است؛ درخواست شما ثبت و ارسال شد و ایشان پس از احراز هویت می‌تواند درخواستتان را تأیید یا رد کند.`
+                : isOffering
                 ? 'پیام شما به عنوان دعوت به اقامت در صندوق درخواست‌ها ثبت گردید.'
                 : 'در حال انتقال به صندوق درخواست‌ها برای پیگیری پاسخ میزبان...'}
             </p>
