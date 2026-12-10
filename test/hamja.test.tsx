@@ -11,6 +11,7 @@ import Footer from '@/components/layout/Footer';
 import ExplorePage from '@/app/explore/page';
 import AdminPage from '@/app/admin/page';
 import ProfilePage from '@/app/profile/page';
+import RegisterPage from '@/app/register/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
 import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
@@ -871,6 +872,75 @@ describe('Hamja Components & Core Features Test Suite', () => {
 
     mockPathname = '/';
     delete (window as unknown as { clarity?: unknown }).clarity;
+  });
+
+  it('blocks advancing past Step 1 in RegisterPage when phone number is already registered', async () => {
+    window.localStorage.clear();
+    const originalFetch = global.fetch;
+    const originalAlert = window.alert;
+    window.alert = vi.fn();
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/check-availability') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            usernameTaken: false,
+            usernameError: null,
+            phoneValid: true,
+            phoneTaken: true,
+            phoneError: 'این شماره موبایل قبلاً در هم‌بام ثبت شده است.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: false, code: 'SESSION_REQUIRED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <RegisterPage />
+      </AuthProvider>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('sara_1405'), {
+      target: { value: 'new_user_1' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), {
+      target: { value: 'pass1234' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('09123456789'), {
+      target: { value: '09121112233' },
+    });
+
+    expect(
+      await screen.findByText('این شماره موبایل قبلاً در هم‌بام ثبت شده است.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('ورود به حساب کاربری با همین شماره')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('مرحله بعد: مشخصات فردی'));
+
+    await waitFor(() => {
+      expect(window.alert).toHaveBeenCalled();
+    });
+    // Still on Step 1
+    expect(screen.getByText('گام ۱ از ۵')).toBeInTheDocument();
+
+    global.fetch = originalFetch;
+    window.alert = originalAlert;
   });
 });
 

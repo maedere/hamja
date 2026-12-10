@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -55,6 +55,9 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [phoneDuplicate, setPhoneDuplicate] = useState(false);
+  const [isCheckingPhone, setIsCheckingPhone] = useState(false);
+  const [isCheckingStep1, setIsCheckingStep1] = useState(false);
 
   // Step 2: Personal Profile
   const [fullName, setFullName] = useState('');
@@ -205,21 +208,87 @@ export default function RegisterPage() {
     setPassword(clean);
   };
 
+  const isValidClientPhone = (clean: string): boolean => {
+    return (
+      /^09\d{9}$/.test(clean) &&
+      !/^09(\d)\1{8}$/.test(clean) &&
+      clean !== '09123456789' &&
+      clean !== '09987654321' &&
+      clean !== '09012345678'
+    );
+  };
+
   const handlePhoneChange = (val: string) => {
-    const clean = toEnglishDigits(val).replace(/[^0-9]/g, '').slice(0, 11);
+    let clean = toEnglishDigits(val).replace(/[^0-9]/g, '');
+    if (clean.startsWith('0098')) clean = '0' + clean.slice(4);
+    else if (clean.startsWith('98') && clean.length >= 12) clean = '0' + clean.slice(2);
+    clean = clean.slice(0, 11);
+
     setPhone(clean);
+    setPhoneDuplicate(false);
     if (!clean) {
       setPhoneError(null);
     } else if (!clean.startsWith('09')) {
       setPhoneError('شماره موبایل باید با ۰۹ شروع شود (مانند 09123456789).');
     } else if (clean.length !== 11) {
       setPhoneError('شماره تماس باید دقیقاً ۱۱ رقم باشد.');
-    } else if (/^09(\d)\1{8}$/.test(clean) || clean === '09123456789' || clean === '09987654321' || clean === '09012345678') {
+    } else if (!isValidClientPhone(clean)) {
       setPhoneError('لطفاً شماره موبایل واقعی خود را وارد کنید (شماره‌های آزمایشی مجاز نیستند).');
     } else {
       setPhoneError(null);
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'register' || currentStep !== 1) return;
+    const clean = toEnglishDigits(phone).trim();
+    if (!isValidClientPhone(clean)) {
+      setIsCheckingPhone(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsCheckingPhone(true);
+      try {
+        const res = await fetch('/api/auth/check-availability', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: clean }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (data?.error) setPhoneError(data.error);
+          return;
+        }
+        if (data.phoneTaken) {
+          setPhoneDuplicate(true);
+          setPhoneError(
+            data.phoneError ||
+              'این شماره موبایل قبلاً در هم‌بام ثبت شده است. لطفاً وارد حساب خود شوید یا شماره دیگری وارد کنید.'
+          );
+        } else if (!data.phoneValid && data.phoneError) {
+          setPhoneDuplicate(false);
+          setPhoneError(data.phoneError);
+        } else {
+          setPhoneDuplicate(false);
+          setPhoneError(null);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          // Silent on background check; goToNextStep will verify
+        }
+      } finally {
+        setIsCheckingPhone(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [phone, activeTab, currentStep]);
 
   const handleAgeChange = (val: string) => {
     const clean = toEnglishDigits(val).replace(/[^0-9]/g, '');
@@ -255,7 +324,7 @@ export default function RegisterPage() {
   };
 
   // Step Validation & Navigation
-  const goToNextStep = () => {
+  const goToNextStep = async () => {
     // Step 1 Validation: Username, Password, Phone (Mandatory)
     if (currentStep === 1) {
       if (!username.trim()) {
@@ -275,13 +344,7 @@ export default function RegisterPage() {
         return;
       }
       const normalizedPhone = toEnglishDigits(phone).trim();
-      if (
-        !/^09\d{9}$/.test(normalizedPhone) ||
-        /^09(\d)\1{8}$/.test(normalizedPhone) ||
-        normalizedPhone === '09123456789' ||
-        normalizedPhone === '09987654321' ||
-        normalizedPhone === '09012345678'
-      ) {
+      if (!isValidClientPhone(normalizedPhone)) {
         const msg = !normalizedPhone
           ? 'وارد کردن شماره همراه الزامی است (۱۱ رقم و با ۰۹ شروع شود).'
           : !normalizedPhone.startsWith('09')
@@ -292,6 +355,51 @@ export default function RegisterPage() {
         setPhoneError(msg);
         alert(msg);
         return;
+      }
+      if (phoneDuplicate) {
+        alert(
+          phoneError ||
+            'این شماره موبایل قبلاً در هم‌بام ثبت شده است. لطفاً وارد حساب خود شوید یا شماره دیگری وارد کنید.'
+        );
+        return;
+      }
+
+      // Server-side availability check right at Step 1 (prevents advancing with duplicate phone or username)
+      setIsCheckingStep1(true);
+      try {
+        const res = await fetch('/api/auth/check-availability', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: username.trim().toLowerCase(),
+            phone: normalizedPhone,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data?.error || 'خطا در بررسی اطلاعات. لطفاً دوباره تلاش کنید.');
+          return;
+        }
+        if (data.usernameTaken || data.usernameError) {
+          const msg = data.usernameError || 'این نام کاربری قبلاً توسط کاربر دیگری انتخاب شده است.';
+          setUsernameError(msg);
+          alert(msg);
+          return;
+        }
+        if (data.phoneTaken || !data.phoneValid) {
+          const msg =
+            data.phoneError ||
+            'این شماره موبایل قبلاً در هم‌بام ثبت شده است. لطفاً وارد حساب خود شوید یا شماره دیگری وارد کنید.';
+          setPhoneDuplicate(Boolean(data.phoneTaken));
+          setPhoneError(msg);
+          alert(msg);
+          return;
+        }
+      } catch {
+        alert('خطا در برقراری ارتباط با سرور برای بررسی شماره و نام کاربری. لطفاً دوباره تلاش کنید.');
+        return;
+      } finally {
+        setIsCheckingStep1(false);
       }
     }
 
@@ -688,8 +796,29 @@ export default function RegisterPage() {
                           : 'border-[#EADFD5] focus:border-[#C25E38] focus:bg-white'
                       }`}
                     />
+                    {isCheckingPhone && !phoneError && (
+                      <span className="text-[10px] text-[#C25E38] mt-1 block font-medium">
+                        در حال بررسی شماره موبایل...
+                      </span>
+                    )}
                     {phoneError && (
-                      <span className="text-[10px] text-red-500 mt-1 block font-semibold">{phoneError}</span>
+                      <div className="mt-1 space-y-1">
+                        <span className="text-[10px] text-red-600 block font-semibold">{phoneError}</span>
+                        {phoneDuplicate && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoginIdentifier(phone);
+                              setLoginError(null);
+                              setActiveTab('login');
+                            }}
+                            className="text-[11px] font-bold text-[#C25E38] hover:underline inline-flex items-center gap-1"
+                          >
+                            <LogIn className="w-3 h-3" />
+                            <span>ورود به حساب کاربری با همین شماره</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                     <span className="text-[10px] text-gray-500 mt-1 block">
                       شماره تماس شما فقط پس از تأیید دوطرفه میزبانی، با میزبان/مهمان به اشتراک گذاشته می‌شود.
@@ -1365,11 +1494,18 @@ export default function RegisterPage() {
                 {currentStep < 5 ? (
                   <button
                     type="button"
+                    disabled={currentStep === 1 && isCheckingStep1}
                     onClick={goToNextStep}
-                    className="flex-1 py-3 px-5 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-2xl shadow-sm transition-all flex items-center justify-center gap-2"
+                    className={`flex-1 py-3 px-5 text-white text-xs font-bold rounded-2xl shadow-sm transition-all flex items-center justify-center gap-2 ${
+                      currentStep === 1 && isCheckingStep1
+                        ? 'bg-[#C25E38]/70 cursor-wait'
+                        : 'bg-[#C25E38] hover:bg-[#A84E2D]'
+                    }`}
                   >
                     <span>
-                      {currentStep === 1
+                      {currentStep === 1 && isCheckingStep1
+                        ? 'در حال بررسی اطلاعات...'
+                        : currentStep === 1
                         ? 'مرحله بعد: مشخصات فردی'
                         : currentStep === 2
                         ? 'مرحله بعد: نقش در هم‌بام'

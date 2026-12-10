@@ -83,6 +83,7 @@ import { GET as getUsersRoute, POST as postUsersRoute } from '@/app/api/users/ro
 import { GET as getUserByIdRoute, PUT as putUserByIdRoute, DELETE as deleteUserByIdRoute } from '@/app/api/users/[id]/route';
 import { POST as loginRoute } from '@/app/api/auth/login/route';
 import { GET as authMeRoute } from '@/app/api/auth/me/route';
+import { POST as checkAvailabilityRoute } from '@/app/api/auth/check-availability/route';
 import { POST as adminAuthPost, GET as adminAuthGet } from '@/app/api/admin/auth/route';
 import { POST as adminVerifyRoute } from '@/app/api/admin/verify/route';
 import { POST as adminClearRoute } from '@/app/api/admin/clear/route';
@@ -502,5 +503,34 @@ describe('API & Auth Security Hardening Suite', () => {
     expect(json.user.phone).toBeUndefined();
     expect(json.user.verification_docs).toBeUndefined();
     expect(json.user.full_name).toBe('سارا رحیمی');
+  });
+
+  it('checks duplicate phone and username via /api/auth/check-availability without leaking user info', async () => {
+    const dupPhoneRes = await checkAvailabilityRoute(
+      new Request('http://localhost/api/auth/check-availability', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '8.8.8.8' },
+        body: JSON.stringify({ username: 'fresh_user_99', phone: '09121112233' }),
+      })
+    );
+    const dupPhoneData = await dupPhoneRes.json();
+    expect(dupPhoneRes.status).toBe(200);
+    expect(dupPhoneData.usernameTaken).toBe(false);
+    expect(dupPhoneData.phoneTaken).toBe(true);
+    expect(dupPhoneData.phoneError).toContain('قبلاً');
+    expect(dupPhoneData.user).toBeUndefined();
+
+    const freshRes = await checkAvailabilityRoute(
+      new Request('http://localhost/api/auth/check-availability', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '8.8.8.8' },
+        body: JSON.stringify({ username: 'fresh_user_99', phone: '09129998877' }),
+      })
+    );
+    const freshData = await freshRes.json();
+    expect(freshRes.status).toBe(200);
+    expect(freshData.usernameTaken).toBe(false);
+    expect(freshData.phoneTaken).toBe(false);
+    expect(freshData.phoneValid).toBe(true);
   });
 });
