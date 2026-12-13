@@ -372,6 +372,7 @@ export async function sendAdminEmail(params: {
       });
 
       if (response.ok) {
+        console.info('[admin-email] Admin email sent via Resend to', toEmail);
         return { sent: true, provider: 'resend' };
       }
 
@@ -430,6 +431,7 @@ export async function sendAdminEmail(params: {
           : {}),
       });
 
+      console.info('[admin-email] Admin email sent via SMTP from', smtpUser, 'to', toEmail);
       return { sent: true, provider: 'smtp' };
     } catch (err: unknown) {
       console.error('[admin-email] SMTP send failed:', err);

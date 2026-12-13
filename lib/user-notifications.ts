@@ -131,6 +131,8 @@ export async function sendUserEmail(params: {
     process.env.GMAIL_APP_PASSWORD?.trim() ||
     process.env.SMTP_PASS?.trim();
 
+  let smtpError: string | undefined;
+
   // Prefer SMTP (e.g. Gmail App Password) because it delivers to any user address at zero cost without requiring a custom domain.
   if (smtpPass) {
     try {
@@ -164,8 +166,10 @@ export async function sendUserEmail(params: {
         html: params.html,
       });
 
+      console.info('[user-notifications] User email sent via SMTP from', smtpUser, 'to', toEmail);
       return { sent: true, provider: 'smtp' };
     } catch (err: unknown) {
+      smtpError = err instanceof Error ? err.message : 'SMTP error';
       console.error('[user-notifications] SMTP send failed:', err);
     }
   }
@@ -194,6 +198,7 @@ export async function sendUserEmail(params: {
       });
 
       if (response.ok) {
+        console.info('[user-notifications] User email sent via Resend to', toEmail);
         return { sent: true, provider: 'resend' };
       }
 
@@ -209,6 +214,13 @@ export async function sendUserEmail(params: {
     }
   }
 
+  if (smtpError) {
+    return { sent: false, provider: 'smtp', error: smtpError };
+  }
+
+  console.info(
+    '[user-notifications] Email notification skipped: set SMTP_APP_PASSWORD or verified custom RESEND_FROM_EMAIL in env.'
+  );
   return { sent: false, skipped: true };
 }
 
