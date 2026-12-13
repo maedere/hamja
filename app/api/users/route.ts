@@ -23,7 +23,9 @@ export async function GET(req: Request) {
   const adminSession = getAdminSession(req);
   const userSession = getUserSession(req);
   try {
-    const users = await getAllUsers();
+    const users = await getAllUsers({
+      includeSensitiveDocs: Boolean(adminSession),
+    });
 
     const safeUsers = users.map((u) => {
       if (adminSession || (userSession && userSession.uid === u.id)) {
@@ -32,11 +34,16 @@ export async function GET(req: Request) {
       return sanitizeUserForPublic(u);
     });
 
+    const isAuthenticated = Boolean(adminSession || userSession);
+
     return NextResponse.json(
       { success: true, users: safeUsers },
       {
         headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+          'Cache-Control': isAuthenticated
+            ? 'no-store, no-cache, must-revalidate, proxy-revalidate'
+            : 'public, max-age=0, s-maxage=60, stale-while-revalidate=120',
+          Vary: 'Cookie',
         },
       }
     );

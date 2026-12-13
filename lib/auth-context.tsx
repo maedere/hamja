@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUsers = useCallback(async (): Promise<UserProfile[] | void> => {
     try {
       if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
-        const res = await fetch('/api/users', { cache: 'no-store' });
+        const res = await fetch('/api/users');
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.users)) {

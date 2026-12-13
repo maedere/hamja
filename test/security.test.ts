@@ -26,6 +26,13 @@ vi.mock('@/lib/admin-email', () => ({
 
 vi.mock('@/lib/db', () => ({
   getAllUsers: vi.fn(async () => mockUsers),
+  getSitemapUsers: vi.fn(async () =>
+    mockUsers.map((u) => ({
+      id: u.id,
+      created_at: u.created_at,
+      is_paused: u.is_paused,
+    }))
+  ),
   getUserById: vi.fn(async (id: string) => mockUsers.find((u) => u.id === id) || null),
   getUserByUsername: vi.fn(async (identifier: string) => {
     const clean = identifier.trim().toLowerCase();
@@ -79,6 +86,8 @@ vi.mock('@/lib/db', () => ({
   }),
 }));
 
+import { getAllUsers, getSitemapUsers } from '@/lib/db';
+import sitemap from '@/app/sitemap';
 import { GET as getUsersRoute, POST as postUsersRoute } from '@/app/api/users/route';
 import { GET as getUserByIdRoute, PUT as putUserByIdRoute, DELETE as deleteUserByIdRoute } from '@/app/api/users/[id]/route';
 import { POST as loginRoute } from '@/app/api/auth/login/route';
@@ -532,5 +541,49 @@ describe('API & Auth Security Hardening Suite', () => {
     expect(freshData.usernameTaken).toBe(false);
     expect(freshData.phoneTaken).toBe(false);
     expect(freshData.phoneValid).toBe(true);
+  });
+
+  it('minimizes Supabase Egress via selective verification_docs loading, Edge CDN cache headers, and lightweight sitemap query', async () => {
+    vi.mocked(getAllUsers).mockClear();
+    vi.mocked(getSitemapUsers).mockClear();
+
+    // 1. Anonymous GET /api/users: skips sensitive docs and sets Edge CDN Cache-Control + Vary: Cookie
+    const anonRes = await getUsersRoute(new Request('http://localhost/api/users'));
+    expect(anonRes.status).toBe(200);
+    expect(getAllUsers).toHaveBeenLastCalledWith({ includeSensitiveDocs: false });
+    expect(anonRes.headers.get('cache-control')).toContain('s-maxage=60');
+    expect(anonRes.headers.get('vary')).toBe('Cookie');
+
+    // 2. Logged-in user GET /api/users: still skips full-table sensitive docs and uses no-store
+    const userToken = createUserSessionToken('user-legacy-1');
+    const userRes = await getUsersRoute(
+      new Request('http://localhost/api/users', {
+        headers: { cookie: `${USER_SESSION_COOKIE}=${userToken}` },
+      })
+    );
+    expect(userRes.status).toBe(200);
+    expect(getAllUsers).toHaveBeenLastCalledWith({ includeSensitiveDocs: false });
+    expect(userRes.headers.get('cache-control')).toContain('no-store');
+
+    // 3. Admin GET /api/users: requests sensitive verification docs and uses no-store
+    const adminToken = createAdminSessionToken('admin');
+    const adminRes = await getUsersRoute(
+      new Request('http://localhost/api/users', {
+        headers: { cookie: `${ADMIN_SESSION_COOKIE}=${adminToken}` },
+      })
+    );
+    expect(adminRes.status).toBe(200);
+    expect(getAllUsers).toHaveBeenLastCalledWith({ includeSensitiveDocs: true });
+    expect(adminRes.headers.get('cache-control')).toContain('no-store');
+
+    // 4. Sitemap uses getSitemapUsers() instead of getAllUsers() and excludes paused members
+    vi.mocked(getAllUsers).mockClear();
+    mockUsers[1].is_paused = true;
+    const entries = await sitemap();
+    expect(getSitemapUsers).toHaveBeenCalledTimes(1);
+    expect(getAllUsers).not.toHaveBeenCalled();
+    const urls = entries.map((e) => e.url);
+    expect(urls.some((u) => u.endsWith('/members/user-legacy-1'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/members/user-other-2'))).toBe(false);
   });
 });

@@ -189,51 +189,217 @@ function serializeProfileForSupabase(
 
 function deserializeProfileFromSupabase(raw: any): UserProfile {
   if (!raw) return raw;
-  const p = { ...raw };
-  if (p.verification_docs?.home_details) {
-    const hd = p.verification_docs.home_details;
-    if (hd.amenities && !p.amenities) p.amenities = hd.amenities;
-    if (hd.neighborhood_name && !p.neighborhood_name) p.neighborhood_name = hd.neighborhood_name;
-    if (hd.home_description && !p.home_description) p.home_description = hd.home_description;
-    if (hd.home_photos && !p.home_photos) p.home_photos = hd.home_photos;
+  const p: any = { ...raw };
+
+  const homeDetails = p.verification_docs?.home_details || p.home_details;
+  if (homeDetails) {
+    if (homeDetails.amenities && !p.amenities) p.amenities = homeDetails.amenities;
+    if (homeDetails.neighborhood_name && !p.neighborhood_name) p.neighborhood_name = homeDetails.neighborhood_name;
+    if (homeDetails.home_description && !p.home_description) p.home_description = homeDetails.home_description;
+    if (homeDetails.home_photos && !p.home_photos) p.home_photos = homeDetails.home_photos;
   }
-  if (p.verification_docs?.account_settings) {
-    const as = p.verification_docs.account_settings;
-    if (as.is_paused !== undefined && p.is_paused === undefined) {
-      p.is_paused = Boolean(as.is_paused);
+
+  const accountSettings = p.verification_docs?.account_settings || p.account_settings;
+  if (accountSettings) {
+    if (accountSettings.is_paused !== undefined && p.is_paused === undefined) {
+      p.is_paused = Boolean(accountSettings.is_paused);
     }
-    if (as.paused_at !== undefined && p.paused_at === undefined) {
-      p.paused_at = as.paused_at || undefined;
+    if (accountSettings.paused_at !== undefined && p.paused_at === undefined) {
+      p.paused_at = accountSettings.paused_at || undefined;
     }
-    if (as.previous_hosting_status !== undefined && p.previous_hosting_status === undefined) {
-      p.previous_hosting_status = as.previous_hosting_status;
+    if (accountSettings.previous_hosting_status !== undefined && p.previous_hosting_status === undefined) {
+      p.previous_hosting_status = accountSettings.previous_hosting_status;
     }
   }
-  if (p.verification_docs?.notification_settings) {
-    const ns = p.verification_docs.notification_settings;
-    if (ns.email && !p.email) p.email = ns.email;
+
+  const notificationSettings = p.verification_docs?.notification_settings || p.notification_settings;
+  if (notificationSettings) {
+    if (notificationSettings.email && !p.email) p.email = notificationSettings.email;
   }
+
+  if (!p.verification_docs && p.submitted_at) {
+    p.verification_docs = { submitted_at: p.submitted_at };
+  }
+
+  // Clean up projection helper fields
+  delete p.home_details;
+  delete p.account_settings;
+  delete p.notification_settings;
+  delete p.submitted_at;
+
   return p as UserProfile;
 }
 
-export async function getAllUsers(): Promise<UserProfile[]> {
+const PUBLIC_PROFILE_COLUMNS = [
+  'id',
+  'full_name',
+  'avatar_url',
+  'phone',
+  'instagram',
+  'city',
+  'province',
+  'age',
+  'job_education',
+  'role',
+  'can_host',
+  'hosting_status',
+  'max_guests',
+  'guest_preference',
+  'sleeping_arrangement',
+  'house_rules',
+  'target_destination',
+  'target_travel_dates',
+  'target_guests_count',
+  'bio_headline',
+  'about_me',
+  'interests',
+  'languages',
+  'favorite_destinations',
+  'agreed_to_provide_id',
+  'agreed_to_respect_house_rules',
+  'agreed_to_hamja_terms',
+  'username',
+  'verification_status',
+  'is_identity_verified',
+  'rejection_reason',
+  'member_since_year',
+  'response_rate_percent',
+  'hosting_count',
+  'last_active',
+  'created_at',
+  'home_details:verification_docs->home_details',
+  'account_settings:verification_docs->account_settings',
+  'notification_settings:verification_docs->notification_settings',
+  'submitted_at:verification_docs->>submitted_at',
+].join(',');
+
+const SITEMAP_PROFILE_COLUMNS = [
+  'id',
+  'created_at',
+  'account_settings:verification_docs->account_settings',
+].join(',');
+
+const PUBLIC_USERS_CACHE_TTL_MS = 60 * 1000;
+const SITEMAP_CACHE_TTL_MS = 10 * 60 * 1000;
+
+const publicUsersCache = new Map<string, { data: UserProfile[]; expiresAt: number }>();
+const sitemapUsersCache = new Map<
+  string,
+  { data: Array<{ id: string; created_at?: string; is_paused?: boolean }>; expiresAt: number }
+>();
+
+function invalidateUsersCache(table?: string) {
+  if (table) {
+    publicUsersCache.delete(table);
+    sitemapUsersCache.delete(table);
+  } else {
+    publicUsersCache.clear();
+    sitemapUsersCache.clear();
+  }
+}
+
+export async function getAllUsers(options?: {
+  includeSensitiveDocs?: boolean;
+}): Promise<UserProfile[]> {
+  const includeSensitiveDocs = Boolean(options?.includeSensitiveDocs);
+  const table = getProfilesTableName();
+  const useCache = !includeSensitiveDocs && process.env.NODE_ENV !== 'test';
+
+  if (useCache) {
+    const cached = publicUsersCache.get(table);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
   const supabase = getSupabase();
   if (supabase) {
-    const { data, error } = await supabase
-      .from(getProfilesTableName())
-      .select('*')
+    const selectClause = includeSensitiveDocs ? '*' : PUBLIC_PROFILE_COLUMNS;
+    let { data, error } = await supabase
+      .from(table)
+      .select(selectClause)
       .order('created_at', { ascending: false });
+
+    // Safety fallback if an older schema lacks a projected column
+    if (error && !includeSensitiveDocs) {
+      const retry = await supabase
+        .from(table)
+        .select('*')
+        .order('created_at', { ascending: false });
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error('Supabase getAllUsers error:', error);
       // Fallback to local
     } else if (data) {
-      return data.map(deserializeProfileFromSupabase);
+      const mapped = data.map(deserializeProfileFromSupabase);
+      if (useCache) {
+        publicUsersCache.set(table, {
+          data: mapped,
+          expiresAt: Date.now() + PUBLIC_USERS_CACHE_TTL_MS,
+        });
+      }
+      return mapped;
     }
   }
 
   const db = await ensureLocalDb();
   return db.users;
+}
+
+export async function getSitemapUsers(): Promise<
+  Array<{ id: string; created_at?: string; is_paused?: boolean }>
+> {
+  const table = getProfilesTableName();
+  const useCache = process.env.NODE_ENV !== 'test';
+
+  if (useCache) {
+    const cached = sitemapUsersCache.get(table);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
+  const supabase = getSupabase();
+  if (supabase) {
+    let { data, error } = await supabase
+      .from(table)
+      .select(SITEMAP_PROFILE_COLUMNS)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      const retry = await supabase
+        .from(table)
+        .select('id,created_at')
+        .order('created_at', { ascending: false });
+      data = retry.data as any;
+      error = retry.error;
+    }
+
+    if (!error && data) {
+      const mapped = data.map((row: any) => ({
+        id: String(row.id),
+        created_at: row.created_at || undefined,
+        is_paused: Boolean(row.account_settings?.is_paused),
+      }));
+      if (useCache) {
+        sitemapUsersCache.set(table, {
+          data: mapped,
+          expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS,
+        });
+      }
+      return mapped;
+    }
+  }
+
+  const db = await ensureLocalDb();
+  return db.users.map((u) => ({
+    id: u.id,
+    created_at: u.created_at,
+    is_paused: u.is_paused,
+  }));
 }
 
 export async function getUserById(id: string): Promise<UserProfile | null> {
@@ -347,11 +513,12 @@ export async function getUserByPhone(phone: string): Promise<UserProfile | null>
 }
 
 export async function createUser(profile: UserProfile): Promise<UserProfile> {
+  const table = getProfilesTableName();
   const supabase = getSupabase();
   if (supabase) {
     const serialized = serializeProfileForSupabase(profile);
     const { data, error } = await supabase
-      .from(getProfilesTableName())
+      .from(table)
       .insert([serialized])
       .select()
       .maybeSingle();
@@ -366,6 +533,7 @@ export async function createUser(profile: UserProfile): Promise<UserProfile> {
         throw new Error(error.message || 'خطا در ذخیره‌سازی اطلاعات در دیتابیس ابری');
       }
     } else if (data) {
+      invalidateUsersCache(table);
       return deserializeProfileFromSupabase(data);
     }
   }
@@ -373,6 +541,7 @@ export async function createUser(profile: UserProfile): Promise<UserProfile> {
   const db = await ensureLocalDb();
   const updatedUsers = [profile, ...db.users.filter((u) => u.id !== profile.id)];
   await persistLocalDb({ ...db, users: updatedUsers });
+  invalidateUsersCache(table);
   return profile;
 }
 
@@ -380,6 +549,7 @@ export async function updateUser(
   id: string,
   updates: Partial<UserProfile>
 ): Promise<UserProfile | null> {
+  const table = getProfilesTableName();
   const supabase = getSupabase();
   if (supabase) {
     const touchesDocs =
@@ -401,13 +571,14 @@ export async function updateUser(
 
     const serialized = serializeProfileForSupabase(updates, existingDocs);
     const { data, error } = await supabase
-      .from(getProfilesTableName())
+      .from(table)
       .update(serialized)
       .eq('id', id)
       .select()
       .maybeSingle();
 
     if (data) {
+      invalidateUsersCache(table);
       return deserializeProfileFromSupabase(data);
     }
 
@@ -438,13 +609,14 @@ export async function updateUser(
   }
   db.users[index] = updated;
   await persistLocalDb(db);
+  invalidateUsersCache(table);
   return updated;
 }
 
 export async function deleteUser(id: string): Promise<boolean> {
+  const profilesTable = getProfilesTableName();
   const supabase = getSupabase();
   if (supabase) {
-    const profilesTable = getProfilesTableName();
     const requestsTable = getRequestsTableName();
 
     await supabase.from(profilesTable).delete().eq('id', id);
@@ -466,13 +638,14 @@ export async function deleteUser(id: string): Promise<boolean> {
     (r) => r.sender_id !== id && r.receiver_id !== id
   );
   await persistLocalDb({ users: filteredUsers, requests: filteredRequests });
+  invalidateUsersCache(profilesTable);
   return true;
 }
 
 export async function clearAllUsers(): Promise<void> {
+  const profilesTable = getProfilesTableName();
   const supabase = getSupabase();
   if (supabase) {
-    const profilesTable = getProfilesTableName();
     const requestsTable = getRequestsTableName();
 
     await supabase.from(requestsTable).delete().neq('id', '');
@@ -487,6 +660,7 @@ export async function clearAllUsers(): Promise<void> {
 
   await ensureLocalDb();
   await persistLocalDb({ ...DEFAULT_DB });
+  invalidateUsersCache(profilesTable);
 }
 
 // ==========================================

@@ -159,7 +159,7 @@ export default function LatestHostingsStories() {
       try {
         const [reqRes, usersRes] = await Promise.all([
           fetch('/api/requests', { cache: 'no-store' }),
-          fetch('/api/users', { cache: 'no-store' }),
+          fetch('/api/users'),
         ]);
 
         const validUserIds = new Set<string>();
