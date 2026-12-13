@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getRequestById, getUserById, updateRequestStatus } from '@/lib/db';
 import { getAdminSession, getUserSession } from '@/lib/security';
 import { RequestStatus } from '@/types/database';
+import { notifyUserRequestStatusChanged } from '@/lib/user-notifications';
 
 export async function PATCH(
   req: Request,
@@ -116,6 +117,20 @@ export async function PATCH(
         { success: false, error: 'درخواست مورد نظر یافت نشد.' },
         { status: 404 }
       );
+    }
+
+    if (status === 'accepted' || status === 'declined') {
+      const senderUser = await getUserById(existing.sender_id).catch(() => null);
+      if (senderUser) {
+        const actorName = existing.receiver_name || 'کاربر مقابل';
+        await notifyUserRequestStatusChanged({
+          sender: senderUser,
+          receiverName: actorName,
+          request: updated,
+        }).catch((err) =>
+          console.error('User request-status notification error:', err)
+        );
+      }
     }
 
     return NextResponse.json({ success: true, request: updated });

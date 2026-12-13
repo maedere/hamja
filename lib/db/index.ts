@@ -112,7 +112,58 @@ function serializeProfileForSupabase(
     baseDocs.account_settings = accountSettings;
   }
 
-  if (copy.verification_docs !== undefined || hasHomeDetails || hasAccountSettings) {
+  const notificationSettings: Record<string, any> = {
+    ...(baseDocs.notification_settings || {}),
+  };
+  let touchedNotificationSettings = false;
+
+  if (copy.email !== undefined) {
+    touchedNotificationSettings = true;
+    if (copy.email) {
+      notificationSettings.email = copy.email;
+    } else {
+      delete notificationSettings.email;
+    }
+  }
+  if (copy.telegram_chat_id !== undefined) {
+    touchedNotificationSettings = true;
+    if (copy.telegram_chat_id) {
+      notificationSettings.telegram_chat_id = copy.telegram_chat_id;
+    } else {
+      delete notificationSettings.telegram_chat_id;
+      delete notificationSettings.telegram_username;
+      delete notificationSettings.telegram_linked_at;
+    }
+  }
+  if (copy.telegram_username !== undefined) {
+    touchedNotificationSettings = true;
+    if (copy.telegram_username) {
+      notificationSettings.telegram_username = copy.telegram_username;
+    } else {
+      delete notificationSettings.telegram_username;
+    }
+  }
+  if (copy.telegram_linked_at !== undefined) {
+    touchedNotificationSettings = true;
+    if (copy.telegram_linked_at) {
+      notificationSettings.telegram_linked_at = copy.telegram_linked_at;
+    } else {
+      delete notificationSettings.telegram_linked_at;
+    }
+  }
+
+  const hasNotificationSettings =
+    touchedNotificationSettings || Object.keys(notificationSettings).length > 0;
+  if (hasNotificationSettings) {
+    baseDocs.notification_settings = notificationSettings;
+  }
+
+  if (
+    copy.verification_docs !== undefined ||
+    hasHomeDetails ||
+    hasAccountSettings ||
+    hasNotificationSettings
+  ) {
     copy.verification_docs = baseDocs;
   }
 
@@ -124,6 +175,10 @@ function serializeProfileForSupabase(
   delete copy.is_paused;
   delete copy.paused_at;
   delete copy.previous_hosting_status;
+  delete copy.email;
+  delete copy.telegram_chat_id;
+  delete copy.telegram_username;
+  delete copy.telegram_linked_at;
 
   return copy;
 }
@@ -149,6 +204,13 @@ function deserializeProfileFromSupabase(raw: any): UserProfile {
     if (as.previous_hosting_status !== undefined && p.previous_hosting_status === undefined) {
       p.previous_hosting_status = as.previous_hosting_status;
     }
+  }
+  if (p.verification_docs?.notification_settings) {
+    const ns = p.verification_docs.notification_settings;
+    if (ns.email && !p.email) p.email = ns.email;
+    if (ns.telegram_chat_id && !p.telegram_chat_id) p.telegram_chat_id = ns.telegram_chat_id;
+    if (ns.telegram_username && !p.telegram_username) p.telegram_username = ns.telegram_username;
+    if (ns.telegram_linked_at && !p.telegram_linked_at) p.telegram_linked_at = ns.telegram_linked_at;
   }
   return p as UserProfile;
 }
@@ -321,7 +383,11 @@ export async function updateUser(
       updates.home_photos !== undefined ||
       updates.is_paused !== undefined ||
       updates.paused_at !== undefined ||
-      updates.previous_hosting_status !== undefined;
+      updates.previous_hosting_status !== undefined ||
+      updates.email !== undefined ||
+      updates.telegram_chat_id !== undefined ||
+      updates.telegram_username !== undefined ||
+      updates.telegram_linked_at !== undefined;
 
     let existingDocs: any = undefined;
     if (touchesDocs) {
@@ -363,6 +429,14 @@ export async function updateUser(
     ...updates,
     ...(mergedDocs !== undefined ? { verification_docs: mergedDocs } : {}),
   };
+  if (updates.email === '') {
+    delete updated.email;
+  }
+  if (updates.telegram_chat_id === '') {
+    delete updated.telegram_chat_id;
+    delete updated.telegram_username;
+    delete updated.telegram_linked_at;
+  }
   db.users[index] = updated;
   await persistLocalDb(db);
   return updated;

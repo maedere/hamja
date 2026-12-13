@@ -8,6 +8,7 @@ import {
   sanitizeRequestForPublic,
 } from '@/lib/security';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { notifyUserNewRequest } from '@/lib/user-notifications';
 
 function isUserParticipant(r: HostingRequest, user: UserProfile): boolean {
   const keys = new Set<string>([user.id]);
@@ -191,6 +192,13 @@ export async function POST(req: Request) {
     };
 
     const saved = await createRequest(newRequest);
+
+    await notifyUserNewRequest({
+      sender,
+      receiver,
+      request: saved,
+    }).catch((err) => console.error('User new-request notification error:', err));
+
     return NextResponse.json(
       { success: true, request: sanitizeRequestForParticipant(saved) },
       { status: 201 }

@@ -72,6 +72,30 @@ export function validateIranianMobile(raw?: string | null): {
   return { valid: true, normalized };
 }
 
+export function normalizeEmail(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase();
+}
+
+export function validateOptionalEmail(raw?: string | null): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const normalized = normalizeEmail(raw);
+  if (!normalized) {
+    return { valid: true, normalized: '' };
+  }
+  if (normalized.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: 'فرمت ایمیل وارد شده معتبر نیست (مثال: name@gmail.com).',
+    };
+  }
+  return { valid: true, normalized };
+}
+
 // ==========================================
 // Password Hashing (scrypt + Legacy Migration)
 // ==========================================
@@ -273,6 +297,10 @@ export function sanitizeUserForPublic(user: UserProfile): UserProfile {
   const copy: Partial<UserProfile> = { ...user };
   delete copy.password;
   delete copy.phone;
+  delete copy.email;
+  delete copy.telegram_chat_id;
+  delete copy.telegram_username;
+  delete copy.telegram_linked_at;
   delete copy.verification_docs;
   delete copy.rejection_reason;
   return copy as UserProfile;

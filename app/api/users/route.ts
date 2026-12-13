@@ -15,6 +15,7 @@ import {
   sanitizeUserForSelfOrAdmin,
   toEnglishDigitsServer,
   validateIranianMobile,
+  validateOptionalEmail,
 } from '@/lib/security';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -97,12 +98,20 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Validate required profile fields
+    // 4. Validate required profile fields & optional email
     const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
     const city = typeof body.city === 'string' ? body.city.trim() : '';
     if (!fullName || !city) {
       return NextResponse.json(
         { success: false, error: 'وارد کردن نام و نام خانوادگی و شهر سکونت الزامی است.' },
+        { status: 400 }
+      );
+    }
+
+    const emailCheck = validateOptionalEmail(body.email);
+    if (!emailCheck.valid) {
+      return NextResponse.json(
+        { success: false, error: emailCheck.error },
         { status: 400 }
       );
     }
@@ -135,6 +144,7 @@ export async function POST(req: Request) {
       username: cleanUsername,
       password: hashedPassword,
       phone: phoneCheck.normalized,
+      email: emailCheck.normalized || undefined,
       instagram: typeof body.instagram === 'string' && body.instagram.trim() ? body.instagram.trim() : undefined,
       city,
       province: typeof body.province === 'string' ? body.province.trim() : undefined,

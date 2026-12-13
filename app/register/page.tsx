@@ -65,6 +65,8 @@ export default function RegisterPage() {
   const [age, setAge] = useState('');
   const [jobEducation, setJobEducation] = useState('');
   const [instagram, setInstagram] = useState('');
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   // Step 3: Role & Hosting / Travel Details
   const [selectedRole, setSelectedRole] = useState<UserRole>('both');
@@ -418,6 +420,17 @@ export default function RegisterPage() {
         alert('لطفاً سن معتبر خود را وارد فرمایید (حداقل ۱۶ سال).');
         return;
       }
+      const cleanEmail = toEnglishDigits(email).trim().toLowerCase();
+      if (
+        cleanEmail &&
+        (cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail))
+      ) {
+        const msg = 'فرمت ایمیل وارد شده معتبر نیست (مثال: name@gmail.com).';
+        setEmailError(msg);
+        alert(msg);
+        return;
+      }
+      setEmailError(null);
     }
 
     if (currentStep < 5) {
@@ -455,12 +468,14 @@ export default function RegisterPage() {
     const parsedTargetGuests = parsePersianNumber(targetGuests);
 
     const isHostCapable = selectedRole === 'both' || selectedRole === 'host';
+    const cleanEmail = toEnglishDigits(email).trim().toLowerCase();
 
     const res = await register({
       full_name: fullName.trim(),
       username: username.trim().toLowerCase(),
       password: password.trim(),
       phone: phone.trim(),
+      email: cleanEmail || undefined,
       instagram: instagram.trim() || undefined,
       city: city.trim(),
       age: parsedAge,
@@ -941,6 +956,36 @@ export default function RegisterPage() {
                         className="w-full px-3.5 py-2.5 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs font-mono text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all"
                       />
                     </div>
+                  </div>
+
+                  {/* Optional Email for off-site notifications */}
+                  <div>
+                    <label className="block text-xs font-bold text-gray-800 mb-1 flex items-center justify-between">
+                      <span>ایمیل (اختیاری - برای اطلاع‌رسانی درخواست‌ها)</span>
+                      <span className="text-[10px] text-[#1E5647] font-semibold">پیشنهادی</span>
+                    </label>
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(toEnglishDigits(e.target.value));
+                        if (emailError) setEmailError(null);
+                      }}
+                      placeholder="name@gmail.com"
+                      className={`w-full px-3.5 py-2.5 bg-[#FAF7F4] border rounded-xl text-xs font-mono text-gray-800 outline-none transition-all ${
+                        emailError
+                          ? 'border-red-300 focus:border-red-500 bg-red-50/30'
+                          : 'border-[#EADFD5] focus:border-[#C25E38] focus:bg-white'
+                      }`}
+                    />
+                    {emailError ? (
+                      <span className="text-[10px] text-red-600 mt-1 block font-semibold">{emailError}</span>
+                    ) : (
+                      <span className="text-[10px] text-gray-500 mt-1 block">
+                        وقتی درخواست جدیدی برایتان می‌آید یا مدارکتان تایید می‌شود به شما اطلاع می‌دهیم (بعداً تلگرام را هم می‌توانید متصل کنید).
+                      </span>
+                    )}
                   </div>
 
                 </div>

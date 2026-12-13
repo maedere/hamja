@@ -31,10 +31,12 @@ import {
   PauseCircle,
   PlayCircle,
   EyeOff,
+  Mail,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import VerificationModal from '@/components/modals/VerificationModal';
 import EditProfileModal from '@/components/modals/EditProfileModal';
+import OffsiteNotificationsCard from '@/components/notifications/OffsiteNotificationsCard';
 import { toPersianDigits, getAvatarUrl } from '@/lib/persian-utils';
 import { compressAvatarFile } from '@/lib/image-utils';
 
@@ -544,6 +546,16 @@ export default function ProfilePage() {
 
                   <div className="flex items-center justify-between py-1 border-b border-gray-50">
                     <span className="text-gray-500 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-gray-400" />
+                      ایمیل (اطلاع‌رسانی):
+                    </span>
+                    <span dir={currentUser.email ? 'ltr' : 'rtl'} className="font-bold text-gray-800 font-mono truncate max-w-[200px]">
+                      {currentUser.email || 'ثبت‌نشده'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between py-1 border-b border-gray-50">
+                    <span className="text-gray-500 flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5 text-gray-400" />
                       اینستاگرام:
                     </span>
@@ -627,6 +639,13 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* ============================================================== */}
+            {/* OFF-SITE NOTIFICATIONS (EMAIL & TELEGRAM BOT)                  */}
+            {/* ============================================================== */}
+            <div className="mt-6">
+              <OffsiteNotificationsCard />
             </div>
 
             {/* ============================================================== */}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { updateUser } from '@/lib/db';
 import { VerificationStatus } from '@/types/database';
 import { notifyAdminVerificationSubmitted } from '@/lib/admin-email';
+import { notifyUserVerificationDecision } from '@/lib/user-notifications';
 import { getAdminSession, getUserSession, sanitizeUserForSelfOrAdmin } from '@/lib/security';
 
 export async function POST(req: Request) {
@@ -92,6 +93,14 @@ export async function POST(req: Request) {
     if (action === 'submit_docs' && updatedUser) {
       await notifyAdminVerificationSubmitted(updatedUser, docs).catch((err) =>
         console.error('Admin verification-docs email error:', err)
+      );
+    } else if ((action === 'approve' || action === 'reject') && updatedUser) {
+      await notifyUserVerificationDecision({
+        user: updatedUser,
+        decision: action === 'approve' ? 'approved' : 'rejected',
+        reason,
+      }).catch((err) =>
+        console.error('User verification-decision notification error:', err)
       );
     }
 

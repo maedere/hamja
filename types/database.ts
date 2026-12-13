@@ -12,12 +12,18 @@ export interface UserProfile {
   // Personal Info (Google Form Page 1)
   full_name: string;
   phone?: string;
+  email?: string;
   instagram?: string;
   city: string;
   province?: string;
   age?: number;
   job_education?: string;
   avatar_url?: string;
+
+  // Off-site Notifications (Email & Telegram Bot)
+  telegram_chat_id?: string;
+  telegram_username?: string;
+  telegram_linked_at?: string;
 
   // Role & Hosting Capability (Google Form Page 2)
   can_host?: boolean;
@@ -67,6 +73,19 @@ export interface UserProfile {
       neighborhood_name?: string;
       home_description?: string;
       home_photos?: string[];
+    };
+    account_settings?: {
+      is_paused?: boolean;
+      paused_at?: string;
+      previous_hosting_status?: HostingStatus;
+    };
+    notification_settings?: {
+      email?: string;
+      telegram_chat_id?: string;
+      telegram_username?: string;
+      telegram_linked_at?: string;
+      telegram_link_token?: string;
+      telegram_link_token_expires_at?: string;
     };
   };
 

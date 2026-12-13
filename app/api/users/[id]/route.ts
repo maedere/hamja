@@ -10,6 +10,7 @@ import {
   sanitizeUserForSelfOrAdmin,
   toEnglishDigitsServer,
   validateIranianMobile,
+  validateOptionalEmail,
 } from '@/lib/security';
 
 const SELF_UPDATABLE_FIELDS = new Set<keyof UserProfile>([
@@ -19,6 +20,7 @@ const SELF_UPDATABLE_FIELDS = new Set<keyof UserProfile>([
   'age',
   'job_education',
   'avatar_url',
+  'email',
   'instagram',
   'can_host',
   'role',
@@ -188,6 +190,24 @@ export async function PUT(
       } else {
         updates.avatar_url = cleanAvatar;
       }
+    }
+
+    // Validate & normalize optional email if updated
+    if (updates.email !== undefined) {
+      if (updates.email !== null && typeof updates.email !== 'string') {
+        return NextResponse.json(
+          { success: false, error: 'فرمت ایمیل وارد شده معتبر نیست.' },
+          { status: 400 }
+        );
+      }
+      const emailCheck = validateOptionalEmail(updates.email);
+      if (!emailCheck.valid) {
+        return NextResponse.json(
+          { success: false, error: emailCheck.error },
+          { status: 400 }
+        );
+      }
+      updates.email = emailCheck.normalized;
     }
 
     const updatedUser = await updateUser(id, updates);

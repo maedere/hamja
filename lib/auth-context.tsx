@@ -28,6 +28,7 @@ interface AuthContextType {
   deleteSingleUser: (userId: string) => Promise<void>;
   clearAllUsers: () => Promise<void>;
   refreshUsers: () => Promise<UserProfile[] | void>;
+  refreshCurrentUser: () => Promise<UserProfile | null>;
   pendingRequestsCount: number;
   refreshRequestsCount: () => Promise<void>;
   markRequestsAsSeen: () => Promise<void>;
@@ -146,6 +147,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [refreshUsers, saveCurrentUser]);
+
+  const refreshCurrentUser = useCallback(async (): Promise<UserProfile | null> => {
+    if (typeof window === 'undefined' || typeof window.fetch !== 'function') {
+      return currentUser;
+    }
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.authenticated && data?.user) {
+        saveCurrentUser(data.user);
+        return data.user as UserProfile;
+      }
+      if (res.status === 401 && data?.code === 'SESSION_REQUIRED') {
+        saveCurrentUser(null);
+        return null;
+      }
+    } catch {
+      // ignore offline / test environment errors
+    }
+    return currentUser;
+  }, [currentUser, saveCurrentUser]);
 
   const isUsernameTaken = useCallback(
     (username: string): boolean => {
@@ -625,6 +647,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteSingleUser,
         clearAllUsers,
         refreshUsers,
+        refreshCurrentUser,
         pendingRequestsCount,
         refreshRequestsCount,
         markRequestsAsSeen,
@@ -657,6 +680,7 @@ export function useAuth(): AuthContextType {
       deleteSingleUser: async () => {},
       clearAllUsers: async () => {},
       refreshUsers: async () => {},
+      refreshCurrentUser: async () => null,
       pendingRequestsCount: 0,
       refreshRequestsCount: async () => {},
       markRequestsAsSeen: async () => {},

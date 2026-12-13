@@ -31,6 +31,7 @@ import VerificationModal from '@/components/modals/VerificationModal';
 import AcceptRequestModal from '@/components/modals/AcceptRequestModal';
 import DeclineRequestModal from '@/components/modals/DeclineRequestModal';
 import ReviewExperienceModal from '@/components/modals/ReviewExperienceModal';
+import OffsiteNotificationsCard from '@/components/notifications/OffsiteNotificationsCard';
 import { useAuth } from '@/lib/auth-context';
 import { HostingRequest } from '@/types/database';
 import {
@@ -409,6 +410,10 @@ export default function RequestsPage() {
           </div>
         ) : (
           <>
+            <div className="mb-6">
+              <OffsiteNotificationsCard compact />
+            </div>
+
             {/* Tab switch */}
             <div className="flex items-center gap-3 border-b border-[#EADFD5] mb-6 pb-1 overflow-x-auto">
               <button
