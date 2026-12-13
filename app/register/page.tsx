@@ -983,7 +983,7 @@ export default function RegisterPage() {
                       <span className="text-[10px] text-red-600 mt-1 block font-semibold">{emailError}</span>
                     ) : (
                       <span className="text-[10px] text-gray-500 mt-1 block">
-                        وقتی درخواست جدیدی برایتان می‌آید یا مدارکتان تایید می‌شود به شما اطلاع می‌دهیم (بعداً تلگرام را هم می‌توانید متصل کنید).
+                        برای اطلاع از درخواست‌های جدید و تأیید هویت (برای دیگران نمایش داده نمی‌شود).
                       </span>
                     )}
                   </div>

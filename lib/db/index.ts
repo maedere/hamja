@@ -1,12 +1,38 @@
 import fs from 'fs/promises';
+import os from 'os';
 import path from 'path';
 import { UserProfile, HostingRequest, RequestStatus } from '@/types/database';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 
-import { getSupabaseUrl, getSupabaseAnonKey, getSupabaseServiceRoleKey } from '@/lib/supabase/config';
+import {
+  getSupabaseUrl,
+  getSupabaseAnonKey,
+  getSupabaseServiceRoleKey,
+  getProfilesTableName,
+  getRequestsTableName,
+  isPreviewDeployment,
+  shouldUsePreviewTablePrefix,
+} from '@/lib/supabase/config';
 import { normalizeIranianPhone, toEnglishDigitsServer } from '@/lib/security';
 
-const DB_FILE_PATH = path.join(process.cwd(), 'data', 'hamja_db.json');
+function getDbFilePath(): string {
+  if (isPreviewDeployment()) {
+    return path.join(os.tmpdir(), 'hamja_preview_db.json');
+  }
+  return path.join(process.cwd(), 'data', 'hamja_db.json');
+}
+
+function isMissingPreviewTableError(error: any): boolean {
+  if (!shouldUsePreviewTablePrefix() || !error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '');
+  return (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    msg.includes('Could not find the table') ||
+    msg.includes('does not exist')
+  );
+}
 
 // Check if Supabase credentials are configured
 export function isSupabaseEnabled(): boolean {
@@ -38,33 +64,39 @@ const DEFAULT_DB: LocalDatabaseSchema = {
   requests: [],
 };
 
-// Memory cache for local file store to avoid race conditions
+// Memory cache scoped per DB path to avoid cross-environment bleed
 let memCache: LocalDatabaseSchema | null = null;
+let memCachePath: string | null = null;
 
 async function ensureLocalDb(): Promise<LocalDatabaseSchema> {
-  if (memCache) return memCache;
+  const dbPath = getDbFilePath();
+  if (memCache && memCachePath === dbPath) return memCache;
 
   try {
-    const dir = path.dirname(DB_FILE_PATH);
+    const dir = path.dirname(dbPath);
     await fs.mkdir(dir, { recursive: true });
-    const content = await fs.readFile(DB_FILE_PATH, 'utf-8');
+    const content = await fs.readFile(dbPath, 'utf-8');
     memCache = JSON.parse(content) as LocalDatabaseSchema;
+    memCachePath = dbPath;
     if (!Array.isArray(memCache.users)) memCache.users = [];
     if (!Array.isArray(memCache.requests)) memCache.requests = [];
     return memCache;
-  } catch (err: any) {
-    memCache = { ...DEFAULT_DB };
+  } catch {
+    memCache = { users: [], requests: [] };
+    memCachePath = dbPath;
     return memCache;
   }
 }
 
 async function persistLocalDb(data: LocalDatabaseSchema): Promise<void> {
+  const dbPath = getDbFilePath();
   memCache = data;
+  memCachePath = dbPath;
   try {
-    const dir = path.dirname(DB_FILE_PATH);
+    const dir = path.dirname(dbPath);
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(DB_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (e) {
+    await fs.writeFile(dbPath, JSON.stringify(data, null, 2), 'utf-8');
+  } catch {
     // Read-only filesystem in serverless environments (Vercel)
   }
 }
@@ -74,7 +106,8 @@ async function persistLocalDb(data: LocalDatabaseSchema): Promise<void> {
 // ==========================================
 
 // Helper to serialize UserProfile for Supabase schema compatibility
-// Stores home details inside verification_docs.home_details and pause state inside verification_docs.account_settings (JSONB) so Postgres doesn't reject missing columns
+// Stores home details inside verification_docs.home_details, pause state inside verification_docs.account_settings,
+// and user email inside verification_docs.notification_settings (JSONB) so Postgres doesn't reject missing columns
 function serializeProfileForSupabase(
   profile: Partial<UserProfile>,
   existingVerificationDocs?: UserProfile['verification_docs'] & { account_settings?: any }
@@ -125,32 +158,6 @@ function serializeProfileForSupabase(
       delete notificationSettings.email;
     }
   }
-  if (copy.telegram_chat_id !== undefined) {
-    touchedNotificationSettings = true;
-    if (copy.telegram_chat_id) {
-      notificationSettings.telegram_chat_id = copy.telegram_chat_id;
-    } else {
-      delete notificationSettings.telegram_chat_id;
-      delete notificationSettings.telegram_username;
-      delete notificationSettings.telegram_linked_at;
-    }
-  }
-  if (copy.telegram_username !== undefined) {
-    touchedNotificationSettings = true;
-    if (copy.telegram_username) {
-      notificationSettings.telegram_username = copy.telegram_username;
-    } else {
-      delete notificationSettings.telegram_username;
-    }
-  }
-  if (copy.telegram_linked_at !== undefined) {
-    touchedNotificationSettings = true;
-    if (copy.telegram_linked_at) {
-      notificationSettings.telegram_linked_at = copy.telegram_linked_at;
-    } else {
-      delete notificationSettings.telegram_linked_at;
-    }
-  }
 
   const hasNotificationSettings =
     touchedNotificationSettings || Object.keys(notificationSettings).length > 0;
@@ -176,9 +183,6 @@ function serializeProfileForSupabase(
   delete copy.paused_at;
   delete copy.previous_hosting_status;
   delete copy.email;
-  delete copy.telegram_chat_id;
-  delete copy.telegram_username;
-  delete copy.telegram_linked_at;
 
   return copy;
 }
@@ -208,9 +212,6 @@ function deserializeProfileFromSupabase(raw: any): UserProfile {
   if (p.verification_docs?.notification_settings) {
     const ns = p.verification_docs.notification_settings;
     if (ns.email && !p.email) p.email = ns.email;
-    if (ns.telegram_chat_id && !p.telegram_chat_id) p.telegram_chat_id = ns.telegram_chat_id;
-    if (ns.telegram_username && !p.telegram_username) p.telegram_username = ns.telegram_username;
-    if (ns.telegram_linked_at && !p.telegram_linked_at) p.telegram_linked_at = ns.telegram_linked_at;
   }
   return p as UserProfile;
 }
@@ -219,7 +220,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('profiles')
+      .from(getProfilesTableName())
       .select('*')
       .order('created_at', { ascending: false });
 
@@ -239,7 +240,7 @@ export async function getUserById(id: string): Promise<UserProfile | null> {
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('profiles')
+      .from(getProfilesTableName())
       .select('*')
       .eq('id', id)
       .maybeSingle();
@@ -279,7 +280,7 @@ export async function getUserByUsername(identifier: string): Promise<UserProfile
     }
 
     const { data, error } = await supabase
-      .from('profiles')
+      .from(getProfilesTableName())
       .select('*')
       .or(orParts.join(','))
       .limit(1);
@@ -312,8 +313,9 @@ export async function getUserByPhone(phone: string): Promise<UserProfile | null>
 
   const supabase = getSupabase();
   if (supabase) {
+    const table = getProfilesTableName();
     const { data, error } = await supabase
-      .from('profiles')
+      .from(table)
       .select('*')
       .eq('phone', normalized)
       .limit(1);
@@ -324,7 +326,7 @@ export async function getUserByPhone(phone: string): Promise<UserProfile | null>
 
     // Also check if legacy formatting exists in Supabase
     const { data: allData, error: allError } = await supabase
-      .from('profiles')
+      .from(table)
       .select('id, phone');
 
     if (!allError && allData) {
@@ -349,21 +351,26 @@ export async function createUser(profile: UserProfile): Promise<UserProfile> {
   if (supabase) {
     const serialized = serializeProfileForSupabase(profile);
     const { data, error } = await supabase
-      .from('profiles')
+      .from(getProfilesTableName())
       .insert([serialized])
       .select()
       .maybeSingle();
 
     if (error) {
       console.error('Supabase createUser error:', error);
-      throw new Error(error.message || 'خطا در ذخیره‌سازی اطلاعات در دیتابیس ابری');
+      if (isMissingPreviewTableError(error)) {
+        console.warn(
+          '[db] preview_profiles table not found in Supabase; using isolated preview storage instead of production.'
+        );
+      } else {
+        throw new Error(error.message || 'خطا در ذخیره‌سازی اطلاعات در دیتابیس ابری');
+      }
     } else if (data) {
       return deserializeProfileFromSupabase(data);
     }
   }
 
   const db = await ensureLocalDb();
-  // Filter out any duplicate ID just in case
   const updatedUsers = [profile, ...db.users.filter((u) => u.id !== profile.id)];
   await persistLocalDb({ ...db, users: updatedUsers });
   return profile;
@@ -384,10 +391,7 @@ export async function updateUser(
       updates.is_paused !== undefined ||
       updates.paused_at !== undefined ||
       updates.previous_hosting_status !== undefined ||
-      updates.email !== undefined ||
-      updates.telegram_chat_id !== undefined ||
-      updates.telegram_username !== undefined ||
-      updates.telegram_linked_at !== undefined;
+      updates.email !== undefined;
 
     let existingDocs: any = undefined;
     if (touchesDocs) {
@@ -397,7 +401,7 @@ export async function updateUser(
 
     const serialized = serializeProfileForSupabase(updates, existingDocs);
     const { data, error } = await supabase
-      .from('profiles')
+      .from(getProfilesTableName())
       .update(serialized)
       .eq('id', id)
       .select()
@@ -432,11 +436,6 @@ export async function updateUser(
   if (updates.email === '') {
     delete updated.email;
   }
-  if (updates.telegram_chat_id === '') {
-    delete updated.telegram_chat_id;
-    delete updated.telegram_username;
-    delete updated.telegram_linked_at;
-  }
   db.users[index] = updated;
   await persistLocalDb(db);
   return updated;
@@ -445,17 +444,18 @@ export async function updateUser(
 export async function deleteUser(id: string): Promise<boolean> {
   const supabase = getSupabase();
   if (supabase) {
-    // 1. Delete user from profiles
-    await supabase.from('profiles').delete().eq('id', id);
+    const profilesTable = getProfilesTableName();
+    const requestsTable = getRequestsTableName();
 
-    // 2. Delete or soft-delete all requests involving this user
+    await supabase.from(profilesTable).delete().eq('id', id);
+
     await supabase
-      .from('hosting_requests')
+      .from(requestsTable)
       .delete()
       .or(`sender_id.eq.${id},receiver_id.eq.${id}`);
 
     await supabase
-      .from('hosting_requests')
+      .from(requestsTable)
       .update({ status: 'deleted', host_response_note: null })
       .or(`sender_id.eq.${id},receiver_id.eq.${id}`);
   }
@@ -472,21 +472,21 @@ export async function deleteUser(id: string): Promise<boolean> {
 export async function clearAllUsers(): Promise<void> {
   const supabase = getSupabase();
   if (supabase) {
-    // 1. Try deleting hosting requests first
-    await supabase.from('hosting_requests').delete().neq('id', '');
+    const profilesTable = getProfilesTableName();
+    const requestsTable = getRequestsTableName();
 
-    // 2. Fallback update to clear reviews & status for any row blocked by RLS delete restriction
+    await supabase.from(requestsTable).delete().neq('id', '');
+
     await supabase
-      .from('hosting_requests')
+      .from(requestsTable)
       .update({ status: 'deleted', host_response_note: null, message: '[deleted]' })
       .neq('id', '');
 
-    // 3. Delete all profiles
-    await supabase.from('profiles').delete().neq('id', '');
+    await supabase.from(profilesTable).delete().neq('id', '');
   }
 
-  const db = await ensureLocalDb();
-  await persistLocalDb({ users: [], requests: [] });
+  await ensureLocalDb();
+  await persistLocalDb({ ...DEFAULT_DB });
 }
 
 // ==========================================
@@ -497,7 +497,7 @@ export async function getAllRequests(): Promise<HostingRequest[]> {
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('hosting_requests')
+      .from(getRequestsTableName())
       .select('*')
       .neq('status', 'deleted')
       .order('created_at', { ascending: false });
@@ -518,7 +518,7 @@ export async function getRequestById(id: string): Promise<HostingRequest | null>
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('hosting_requests')
+      .from(getRequestsTableName())
       .select('*')
       .eq('id', id)
       .neq('status', 'deleted')
@@ -550,7 +550,7 @@ export async function createRequest(req: HostingRequest): Promise<HostingRequest
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('hosting_requests')
+      .from(getRequestsTableName())
       .insert([formattedReq])
       .select()
       .maybeSingle();
@@ -588,7 +588,7 @@ export async function updateRequestStatus(
   const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
-      .from('hosting_requests')
+      .from(getRequestsTableName())
       .update(updates)
       .eq('id', id)
       .select()

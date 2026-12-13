@@ -298,9 +298,6 @@ export function sanitizeUserForPublic(user: UserProfile): UserProfile {
   delete copy.password;
   delete copy.phone;
   delete copy.email;
-  delete copy.telegram_chat_id;
-  delete copy.telegram_username;
-  delete copy.telegram_linked_at;
   delete copy.verification_docs;
   delete copy.rejection_reason;
   return copy as UserProfile;

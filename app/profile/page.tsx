@@ -642,7 +642,7 @@ export default function ProfilePage() {
             </div>
 
             {/* ============================================================== */}
-            {/* OFF-SITE NOTIFICATIONS (EMAIL & TELEGRAM BOT)                  */}
+            {/* OFF-SITE NOTIFICATIONS (EMAIL)                                 */}
             {/* ============================================================== */}
             <div className="mt-6">
               <OffsiteNotificationsCard />

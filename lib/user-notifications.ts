@@ -28,13 +28,12 @@ function formatIranDateTime(date = new Date()): string {
 export interface UserNotificationChannelResult {
   sent: boolean;
   skipped?: boolean;
-  provider?: 'smtp' | 'resend' | 'telegram';
+  provider?: 'smtp' | 'resend';
   error?: string;
 }
 
 export interface UserNotificationResult {
   email: UserNotificationChannelResult;
-  telegram: UserNotificationChannelResult;
 }
 
 function shouldSkipExternalSend(): boolean {
@@ -42,22 +41,6 @@ function shouldSkipExternalSend(): boolean {
     process.env.NODE_ENV === 'test' &&
     process.env.HAMJA_FORCE_SEND_IN_TEST !== 'true'
   );
-}
-
-export function getTelegramBotUsername(): string {
-  return (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
-}
-
-export function isTelegramBotConfigured(): boolean {
-  return Boolean(
-    process.env.TELEGRAM_BOT_TOKEN?.trim() && getTelegramBotUsername()
-  );
-}
-
-export function buildTelegramDeepLink(token: string): string | null {
-  const botUsername = getTelegramBotUsername();
-  if (!botUsername || !token) return null;
-  return `https://t.me/${botUsername}?start=${encodeURIComponent(token)}`;
 }
 
 function wrapUserRtlEmailHtml(params: {
@@ -229,50 +212,6 @@ export async function sendUserEmail(params: {
   return { sent: false, skipped: true };
 }
 
-export async function sendTelegramMessage(
-  chatId: string | undefined,
-  htmlText: string
-): Promise<UserNotificationChannelResult> {
-  if (shouldSkipExternalSend()) {
-    return { sent: false, skipped: true };
-  }
-
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const cleanChatId = chatId?.trim();
-  if (!token || !cleanChatId) {
-    return { sent: false, skipped: true };
-  }
-
-  try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: cleanChatId,
-        text: htmlText,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (response.ok) {
-      return { sent: true, provider: 'telegram' };
-    }
-
-    const errText = await response.text().catch(() => '');
-    console.error('[user-notifications] Telegram sendMessage error:', response.status, errText);
-    return { sent: false, provider: 'telegram', error: `Telegram HTTP ${response.status}` };
-  } catch (err: unknown) {
-    console.error('[user-notifications] Telegram fetch failed:', err);
-    return {
-      sent: false,
-      provider: 'telegram',
-      error: err instanceof Error ? err.message : 'Telegram error',
-    };
-  }
-}
-
 export function buildNewRequestMessages(params: {
   sender: Pick<UserProfile, 'full_name' | 'city'>;
   receiver: Pick<UserProfile, 'full_name' | 'verification_status' | 'is_identity_verified'>;
@@ -333,18 +272,7 @@ export function buildNewRequestMessages(params: {
     .filter(Boolean)
     .join('\n');
 
-  const telegramHtml = [
-    `<b>📩 ${escapeHtml(actionLabel)} در هم‌بام</b>`,
-    `از طرف: <b>${escapeHtml(senderName)}</b> (${escapeHtml(sender.city || 'ایران')})`,
-    `📅 بازه: ${escapeHtml(datesLine)} · 👥 ${toPersianDigits(request.guest_count || 1)} نفر`,
-    snippet ? `💬 «${escapeHtml(snippet)}»` : '',
-    unverifiedHint ? `\n⚠️ <i>${escapeHtml(unverifiedHint)}</i>` : '',
-    `\n🔗 <a href="${escapeHtml(`${siteUrl}/requests`)}">مشاهده و پاسخ در هم‌بام</a>`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  return { subject, html, text, telegramHtml };
+  return { subject, html, text };
 }
 
 export function buildRequestStatusChangedMessages(params: {
@@ -401,19 +329,7 @@ export function buildRequestStatusChangedMessages(params: {
     `صندوق درخواست‌ها: ${siteUrl}/requests`,
   ].join('\n');
 
-  const telegramHtml = [
-    isAccepted
-      ? `<b>✅ درخواست شما پذیرفته شد!</b>`
-      : `<b>❌ پاسخ به درخواست شما در هم‌بام</b>`,
-    `از طرف: <b>${escapeHtml(cleanActorName)}</b>`,
-    `📅 بازه: ${escapeHtml(datesLine)}`,
-    isAccepted
-      ? 'شماره تماس و نشانی در صندوق درخواست‌ها برای شما باز شده است.'
-      : `علت: ${escapeHtml(declineReason || 'عدم امکان در این تاریخ')}`,
-    `\n🔗 <a href="${escapeHtml(`${siteUrl}/requests`)}">باز کردن صندوق درخواست‌ها</a>`,
-  ].join('\n');
-
-  return { subject, html, text, telegramHtml };
+  return { subject, html, text };
 }
 
 export function buildVerificationDecisionMessages(params: {
@@ -457,19 +373,7 @@ export function buildVerificationDecisionMessages(params: {
     `لینک: ${isApproved ? `${siteUrl}/requests` : `${siteUrl}/profile`}`,
   ].join('\n');
 
-  const telegramHtml = [
-    isApproved
-      ? `<b>🛡️ تبریک! احراز هویت شما در هم‌بام تأیید شد</b>`
-      : `<b>⚠️ نتیجه بررسی احراز هویت در هم‌بام</b>`,
-    isApproved
-      ? `${escapeHtml(name)} عزیز، اکنون می‌توانید درخواست بفرستید یا درخواست‌های دریافتی را تأیید و رد کنید.`
-      : `مدارک هویتی شما تأیید نشد.\nعلت: ${escapeHtml(effectiveReason)}\nلطفاً از صفحه پروفایل دوباره ارسال کنید.`,
-    `\n🔗 <a href="${escapeHtml(isApproved ? `${siteUrl}/requests` : `${siteUrl}/profile`)}">${
-      isApproved ? 'مشاهده درخواست‌ها' : 'ورود به پروفایل'
-    }</a>`,
-  ].join('\n');
-
-  return { subject, html, text, telegramHtml };
+  return { subject, html, text };
 }
 
 export async function notifyUserNewRequest(params: {
@@ -477,12 +381,9 @@ export async function notifyUserNewRequest(params: {
   receiver: UserProfile;
   request: HostingRequest;
 }): Promise<UserNotificationResult> {
-  const { subject, html, text, telegramHtml } = buildNewRequestMessages(params);
-  const [emailRes, telegramRes] = await Promise.all([
-    sendUserEmail({ to: params.receiver.email, subject, html, text }),
-    sendTelegramMessage(params.receiver.telegram_chat_id, telegramHtml),
-  ]);
-  return { email: emailRes, telegram: telegramRes };
+  const { subject, html, text } = buildNewRequestMessages(params);
+  const email = await sendUserEmail({ to: params.receiver.email, subject, html, text });
+  return { email };
 }
 
 export async function notifyUserRequestStatusChanged(params: {
@@ -490,12 +391,9 @@ export async function notifyUserRequestStatusChanged(params: {
   receiverName: string;
   request: HostingRequest;
 }): Promise<UserNotificationResult> {
-  const { subject, html, text, telegramHtml } = buildRequestStatusChangedMessages(params);
-  const [emailRes, telegramRes] = await Promise.all([
-    sendUserEmail({ to: params.sender.email, subject, html, text }),
-    sendTelegramMessage(params.sender.telegram_chat_id, telegramHtml),
-  ]);
-  return { email: emailRes, telegram: telegramRes };
+  const { subject, html, text } = buildRequestStatusChangedMessages(params);
+  const email = await sendUserEmail({ to: params.sender.email, subject, html, text });
+  return { email };
 }
 
 export async function notifyUserVerificationDecision(params: {
@@ -503,10 +401,7 @@ export async function notifyUserVerificationDecision(params: {
   decision: 'approved' | 'rejected';
   reason?: string;
 }): Promise<UserNotificationResult> {
-  const { subject, html, text, telegramHtml } = buildVerificationDecisionMessages(params);
-  const [emailRes, telegramRes] = await Promise.all([
-    sendUserEmail({ to: params.user.email, subject, html, text }),
-    sendTelegramMessage(params.user.telegram_chat_id, telegramHtml),
-  ]);
-  return { email: emailRes, telegram: telegramRes };
+  const { subject, html, text } = buildVerificationDecisionMessages(params);
+  const email = await sendUserEmail({ to: params.user.email, subject, html, text });
+  return { email };
 }

@@ -20,11 +20,6 @@ export interface UserProfile {
   job_education?: string;
   avatar_url?: string;
 
-  // Off-site Notifications (Email & Telegram Bot)
-  telegram_chat_id?: string;
-  telegram_username?: string;
-  telegram_linked_at?: string;
-
   // Role & Hosting Capability (Google Form Page 2)
   can_host?: boolean;
   role: UserRole;
@@ -81,11 +76,6 @@ export interface UserProfile {
     };
     notification_settings?: {
       email?: string;
-      telegram_chat_id?: string;
-      telegram_username?: string;
-      telegram_linked_at?: string;
-      telegram_link_token?: string;
-      telegram_link_token_expires_at?: string;
     };
   };
 
