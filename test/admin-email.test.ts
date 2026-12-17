@@ -5,6 +5,8 @@ import {
   getAdminNotificationEmail,
   parseDataUrlAttachment,
 } from '@/lib/admin-email';
+import { getSiteUrl } from '@/lib/seo';
+import nextConfig from '@/next.config';
 import { UserProfile } from '@/types/database';
 
 const baseUser: UserProfile = {
@@ -25,13 +27,26 @@ const baseUser: UserProfile = {
 
 describe('Admin email notification helpers', () => {
   const originalAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL;
+  const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const originalVercelEnv = process.env.VERCEL_ENV;
+  const originalVercelUrl = process.env.VERCEL_URL;
+  const originalProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
   afterEach(() => {
-    if (originalAdminEmail === undefined) {
-      delete process.env.ADMIN_NOTIFICATION_EMAIL;
-    } else {
-      process.env.ADMIN_NOTIFICATION_EMAIL = originalAdminEmail;
-    }
+    if (originalAdminEmail === undefined) delete process.env.ADMIN_NOTIFICATION_EMAIL;
+    else process.env.ADMIN_NOTIFICATION_EMAIL = originalAdminEmail;
+
+    if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = originalVercelEnv;
+
+    if (originalVercelUrl === undefined) delete process.env.VERCEL_URL;
+    else process.env.VERCEL_URL = originalVercelUrl;
+
+    if (originalProdUrl === undefined) delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    else process.env.VERCEL_PROJECT_PRODUCTION_URL = originalProdUrl;
   });
 
   it('defaults admin notification email to hambamclub@gmail.com', () => {
@@ -96,6 +111,37 @@ describe('Admin email notification helpers', () => {
   it('escapes HTML special characters safely', () => {
     expect(escapeHtml('<script>alert("x")</script>')).toBe(
       '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'
+    );
+  });
+
+  it('defaults canonical site URL to https://hambamclub.ir and configures 308 redirects from hambam.vercel.app', async () => {
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.VERCEL_ENV;
+    delete process.env.VERCEL_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    expect(getSiteUrl()).toBe('https://hambamclub.ir');
+
+    process.env.VERCEL_ENV = 'preview';
+    process.env.VERCEL_URL = 'hamja-preview.vercel.app';
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = 'hambamclub.ir';
+    expect(getSiteUrl()).toBe('https://hamja-preview.vercel.app');
+
+    const rules = await nextConfig.redirects?.();
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: '/:path*',
+          destination: 'https://hambamclub.ir/:path*',
+          permanent: true,
+          has: [{ type: 'host', value: 'hambam.vercel.app' }],
+        }),
+        expect.objectContaining({
+          source: '/:path*',
+          destination: 'https://hambamclub.ir/:path*',
+          permanent: true,
+          has: [{ type: 'host', value: 'www.hambamclub.ir' }],
+        }),
+      ])
     );
   });
 });
