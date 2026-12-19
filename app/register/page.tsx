@@ -874,10 +874,13 @@ export default function RegisterPage() {
                         </div>
                       )}
                     </div>
-                    <div className="space-y-0.5">
+                    <div className="space-y-1">
                       <span className="text-xs font-bold text-gray-800 block">عکس چهره شما (اختیاری)</span>
                       <p className="text-[11px] text-gray-500 leading-relaxed">
                         داشتن عکس واقعی اعتماد اعضای جامعه هم‌بام را چند برابر می‌کند.
+                      </p>
+                      <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 font-semibold leading-relaxed">
+                        لطفاً عکسی با رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) انتخاب کنید.
                       </p>
                     </div>
                   </div>

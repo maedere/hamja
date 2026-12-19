@@ -12,7 +12,11 @@ export default function TrustSafetyShowcase() {
             <span>اعتماد، پیش از اولین سلام</span>
           </div>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1F2937] tracking-tight mb-4">
-            با خیال راحت <span className="text-[#C25E38]">درِ خانه</span> را باز کن
+            <span>با خیال راحت</span>{' '}
+            <span className="text-[#C25E38]">درِ خانه</span>{' '}
+            <span>را در</span>{' '}
+            <span className="text-[#1E5647]">هم‌بام</span>{' '}
+            <span>باز کن</span>
           </h2>
           <p className="text-xs sm:text-sm text-gray-500 max-w-xl mx-auto font-medium leading-relaxed">
             امنیت اولویت نخست ماست. مکانیزم‌های چندلایه هم‌بام برای تضمین آسودگی خاطر شما طراحی شده‌اند.

@@ -304,7 +304,8 @@ export default function LatestHostingsStories() {
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#1F2937] leading-tight">
-              روایت‌های واقعی از اقامت‌های دوطرفه
+              <span>روایت‌های واقعی از اقامت‌های دوطرفه در</span>{' '}
+              <span className="text-[#C25E38]">هم‌بام</span>
             </h2>
             <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl">
               اعضایی که در شهرهای مختلف درهای خانه‌شان را گشودند و تجربه‌ای امن، صمیمی و ماندگار را رقم زدند.

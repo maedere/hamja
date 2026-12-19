@@ -48,14 +48,19 @@ export default function ProfilePage() {
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
   const [isUpdatingPause, setIsUpdatingPause] = useState(false);
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
 
   const handleQuickAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUpdatingAvatar(true);
+    setAvatarNotice(null);
     try {
       const compressed = await compressAvatarFile(file);
       await updateUserProfile({ avatar_url: compressed });
+      setAvatarNotice(
+        'عکس پروفایل شما ذخیره شد. لطفاً از رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) در تصویر اطمینان حاصل کنید.'
+      );
     } catch (err: any) {
       alert(err?.message || 'خطا در تغییر عکس پروفایل.');
     } finally {
@@ -489,6 +494,18 @@ export default function ProfilePage() {
                   <span>خروج از حساب</span>
                 </button>
               </div>
+            </div>
+
+            {/* Profile Photo Islamic Modesty Notice & Quick Upload Confirmation */}
+            <div className="mb-6 space-y-2">
+              <p className="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200 rounded-xl px-3 py-2 font-semibold leading-relaxed">
+                لطفاً عکس پروفایل خود را با رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) انتخاب کنید.
+              </p>
+              {avatarNotice && (
+                <div className="text-xs text-[#1E5647] bg-[#EBF5F1] border border-[#1E5647]/20 rounded-xl px-3 py-2 font-bold">
+                  {avatarNotice}
+                </div>
+              )}
             </div>
 
             {/* Dedicated 3-Card Stats Grid */}

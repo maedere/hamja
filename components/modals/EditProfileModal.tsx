@@ -250,10 +250,13 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
             </button>
 
             <div className="flex-1 text-center sm:text-right space-y-2">
-              <div>
+              <div className="space-y-1">
                 <span className="text-xs font-bold text-gray-800 block">عکس پروفایل شما</span>
                 <p className="text-[11px] text-gray-500 leading-relaxed">
                   داشتن عکس واقعی باعث اعتماد بیشتر میزبانان و مسافران هم‌بام به پروفایل شما می‌شود.
+                </p>
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 font-semibold leading-relaxed">
+                  لطفاً تصویر انتخابی با رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) باشد.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">

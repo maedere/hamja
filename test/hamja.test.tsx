@@ -8,12 +8,14 @@ import DeclineRequestModal from '@/components/modals/DeclineRequestModal';
 import ReviewExperienceModal from '@/components/modals/ReviewExperienceModal';
 import IranMap from '@/components/explore/IranMap';
 import Footer from '@/components/layout/Footer';
+import HomePage from '@/app/page';
 import ExplorePage from '@/app/explore/page';
 import AdminPage from '@/app/admin/page';
 import ProfilePage from '@/app/profile/page';
 import RegisterPage from '@/app/register/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
+import { drawFlowerOnCanvas } from '@/components/modals/AdminAvatarFlowerModal';
 import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
 import { AuthProvider } from '@/lib/auth-context';
 import { MOCK_PROFILES, INITIAL_REQUESTS } from '@/lib/mock-data';
@@ -1119,6 +1121,213 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(
       screen.getByText(/محسن کریمی پس از تکمیل احراز هویت می‌تواند درخواست شما را تأیید یا رد کند/)
     ).toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
+
+  it('renders HomePage with SEO H1 brand heading, H2 headings with هم‌بام, and span keywords', async () => {
+    window.localStorage.clear();
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: MOCK_PROFILES }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const { container } = render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+
+    const h1s = container.querySelectorAll('h1');
+    expect(h1s.length).toBe(1);
+    expect(h1s[0].textContent).toContain('هم‌بام');
+    expect(h1s[0].querySelectorAll('span').length).toBeGreaterThanOrEqual(2);
+
+    const h2Texts = Array.from(container.querySelectorAll('h2')).map((el) => el.textContent || '');
+    expect(h2Texts.some((t) => t.includes('سه قدم تا یک آشنایی تازه در هم‌بام'))).toBe(true);
+    expect(h2Texts.some((t) => t.includes('با خیال راحت درِ خانه را در هم‌بام باز کن'))).toBe(true);
+    expect(h2Texts.some((t) => t.includes('شاید دوست بعدی‌ات در هم‌بام همین‌جاست'))).toBe(true);
+    expect(h2Texts.some((t) => t.includes('در کدام شهرها میزبان هم‌بام داریم؟'))).toBe(true);
+    expect(h2Texts.some((t) => t.includes('خانه تو، مقصد بعدی یک دوست در هم‌بام'))).toBe(true);
+
+    global.fetch = originalFetch;
+  });
+
+  it('displays Islamic modesty / headscarf notice across ProfilePage, EditProfileModal, and RegisterPage Step 2', async () => {
+    const testUser = {
+      ...MOCK_PROFILES[0],
+      id: 'modesty-notice-user-1',
+    };
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(testUser));
+    window.localStorage.setItem('hamja_all_users_clean_v1', JSON.stringify([testUser]));
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: true, user: testUser }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [testUser] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/auth/check-availability') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            usernameTaken: false,
+            usernameError: null,
+            phoneValid: true,
+            phoneTaken: false,
+            phoneError: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const { unmount } = render(
+      <AuthProvider>
+        <ProfilePage />
+      </AuthProvider>
+    );
+
+    expect(
+      await screen.findByText(/رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\)/)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('ویرایش مشخصات'));
+    expect(
+      await screen.findByText(/تصویر انتخابی با رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\) باشد/)
+    ).toBeInTheDocument();
+    unmount();
+
+    window.localStorage.clear();
+    render(
+      <AuthProvider>
+        <RegisterPage />
+      </AuthProvider>
+    );
+
+    window.scrollTo = vi.fn();
+    fireEvent.change(screen.getByPlaceholderText('sara_1405'), {
+      target: { value: 'sara_modesty_test' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), {
+      target: { value: 'pass1234' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('09123456789'), {
+      target: { value: '09127778899' },
+    });
+
+    fireEvent.click(screen.getByText('مرحله بعد: مشخصات فردی'));
+
+    expect(
+      await screen.findByText(/عکسی با رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\) انتخاب کنید/)
+    ).toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
+
+  it('opens AdminAvatarFlowerModal from AdminPage, adjusts large flower, and draws flower on canvas', async () => {
+    const targetUser = {
+      ...MOCK_PROFILES[0],
+      id: 'flower-target-1',
+      full_name: 'نازنین احمدی',
+    };
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (url: string) => {
+      if (url.includes('/api/admin/auth')) {
+        return new Response(JSON.stringify({ success: true, authenticated: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/api/users')) {
+        return new Response(JSON.stringify({ success: true, users: [targetUser] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>
+    );
+
+    const openFlowerBtn = await screen.findByText('افزودن گل روی عکس');
+    fireEvent.click(openFlowerBtn);
+
+    expect(await screen.findByText('افزودن گل روی عکس پروفایل «نازنین احمدی»')).toBeInTheDocument();
+    expect(screen.getByText('38٪')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('خیلی بزرگ'));
+    expect(screen.getByText('56٪')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('افزودن گل دیگر'));
+    expect(screen.getByText(/تعداد گل‌های قرار داده شده: 2/)).toBeInTheDocument();
+
+    const mockCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      arc: vi.fn(),
+      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      shadowColor: '',
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+    } as unknown as CanvasRenderingContext2D;
+
+    drawFlowerOnCanvas(mockCtx, 200, 140, 180, -10, 'pink');
+    expect(mockCtx.beginPath).toHaveBeenCalled();
+    expect(mockCtx.fill).toHaveBeenCalled();
 
     global.fetch = originalFetch;
   });

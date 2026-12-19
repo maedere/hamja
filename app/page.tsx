@@ -78,21 +78,36 @@ export default function HomePage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
               {/* Text content */}
               <div className="lg:col-span-7 space-y-6 text-right">
+                {/* Primary H1 Brand Heading for SEO */}
+                <h1 className="text-lg sm:text-xl font-black text-[#1F2937] flex flex-wrap items-center gap-2 tracking-tight">
+                  <span className="text-[#C25E38]">هم‌بام</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#6B7280]">
+                    — جامعه امن میزبانان و مسافران محلی ایران
+                  </span>
+                </h1>
+
                 {/* Pill Badge */}
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FBF4F0] border border-[#C25E38]/20 text-[#C25E38] text-xs font-bold shadow-xs">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>غریبه نیستیم؛ هنوز آشنا نشده‌ایم.</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1F2937] leading-[1.3] tracking-tight">
-                  سفر به شهرها، ماندن در جمع دوستان؛{' '}
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1F2937] leading-[1.3] tracking-tight">
+                  <span>سفر به شهرها، ماندن در جمع دوستان؛</span>{' '}
                   <span className="text-[#C25E38] underline decoration-[#C25E38]/30 underline-offset-8">
                     میزبانی دوطرفه
                   </span>
-                </h1>
+                </h2>
 
                 <p className="text-base sm:text-lg text-[#4B5563] leading-relaxed max-w-xl font-normal">
-                  جامعه‌ای امن از میزبانان و مسافران محلی. در هم‌بام، مهمان دوستانت می‌شوی و روزی درِ خانه‌ات را به روی آن‌ها باز می‌کنی؛ بدون تبادل مالی و بر پایه اعتماد و مهمان‌نوازی اصیل ایرانی.
+                  <span>جامعه‌ای امن از</span>{' '}
+                  <span className="font-semibold text-[#1F2937]">میزبانان و مسافران محلی</span>.{' '}
+                  <span>در</span>{' '}
+                  <span className="font-bold text-[#C25E38]">هم‌بام</span>،{' '}
+                  <span>مهمان دوستانت می‌شوی و روزی درِ خانه‌ات را به روی آن‌ها باز می‌کنی؛</span>{' '}
+                  <span className="font-semibold text-[#1F2937]">بدون تبادل مالی</span>{' '}
+                  <span>و بر پایه اعتماد و</span>{' '}
+                  <span className="font-semibold text-[#1E5647]">مهمان‌نوازی اصیل ایرانی</span>.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -116,15 +131,15 @@ export default function HomePage() {
                 <div className="flex flex-wrap items-center gap-6 pt-3 text-xs text-[#6B7280]">
                   <span className="flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-[#1E5647]" />
-                    عضویت کاملاً رایگان
+                    <span>عضویت کاملاً رایگان</span>
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-[#1E5647]" />
-                    احراز هویت سلفی و کدملی
+                    <span>احراز هویت سلفی و کدملی</span>
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-[#1E5647]" />
-                    میزبانی با اعتماد دوطرفه
+                    <span>میزبانی با اعتماد دوطرفه</span>
                   </span>
                 </div>
               </div>
@@ -141,10 +156,10 @@ export default function HomePage() {
                     <div className="bg-white/95 backdrop-blur-md p-4 rounded-2xl text-right w-full border border-white/50 shadow-xl">
                       <p className="text-xs font-black text-[#1F2937] flex items-center gap-1.5">
                         <HeartHandshake className="w-4 h-4 text-[#C25E38]" />
-                        یک خانه امن، شروع یک دوستی ماندگار
+                        <span>یک خانه امن، شروع یک دوستی ماندگار</span>
                       </p>
                       <p className="text-[11px] text-[#6B7280] mt-1 font-medium">
-                        میزبانی صمیمانه، چای دورهمی و آشنایی با دوستان جدید در سراسر ایران
+                        <span>میزبانی صمیمانه، چای دورهمی و آشنایی با دوستان جدید در سراسر ایران</span>
                       </p>
                     </div>
                   </div>
@@ -265,10 +280,15 @@ export default function HomePage() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             {/* Header */}
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1F2937] mb-4 tracking-tight">
-              سه قدم تا یک آشنایی تازه
+              <span>سه قدم تا یک آشنایی تازه در</span>{' '}
+              <span className="text-[#C25E38]">هم‌بام</span>
             </h2>
             <p className="text-sm sm:text-base text-gray-500 max-w-2xl mx-auto mb-20 sm:mb-24 leading-relaxed font-normal">
-              در هم‌بام همه چیز بر پایه شفافیت، احترام و مهمان‌نوازی استوار است.
+              <span>در</span>{' '}
+              <span className="font-semibold text-[#1F2937]">هم‌بام</span>{' '}
+              <span>همه چیز بر پایه</span>{' '}
+              <span className="font-semibold text-[#1E5647]">شفافیت، احترام و مهمان‌نوازی</span>{' '}
+              <span>استوار است.</span>
             </p>
 
             {/* Steps Row with RTL Curved Connectors */}
@@ -381,10 +401,16 @@ export default function HomePage() {
                   <span>آدم‌ها، بهترین بخش سفرند</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-black text-[#1F2937]">
-                  شاید دوست بعدی‌ات همین‌جاست
+                  <span>شاید دوست بعدی‌ات در</span>{' '}
+                  <span className="text-[#C25E38]">هم‌بام</span>{' '}
+                  <span>همین‌جاست</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  با میزبانان و مسافران محلی آشنا شو؛ برای دیدن پروفایل کامل و پیام‌رسانی، عضو هم‌بام شو.
+                  <span>با</span>{' '}
+                  <span className="font-semibold text-gray-700">میزبانان و مسافران محلی</span>{' '}
+                  <span>آشنا شو؛ برای دیدن پروفایل کامل و پیام‌رسانی، عضو</span>{' '}
+                  <span className="font-semibold text-[#C25E38]">هم‌بام</span>{' '}
+                  <span>شو.</span>
                 </p>
               </div>
               <Link
@@ -446,11 +472,15 @@ export default function HomePage() {
                   <Map className="w-3.5 h-3.5 text-amber-300" />
                   <span>نقشه زنده میزبانان ایران</span>
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-black">
-                  در کدام شهرها میزبان داریم؟
-                </h3>
+                <h2 className="text-2xl sm:text-3xl font-black">
+                  <span>در کدام شهرها میزبان</span>{' '}
+                  <span className="text-amber-300">هم‌بام</span>{' '}
+                  <span>داریم؟</span>
+                </h2>
                 <p className="text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed">
-                  از تبریز و رشت تا یزد، اصفهان، شیراز و بوشهر؛ با نقشه تعاملی هم‌بام موقعیت میزبانان را جستجو کنید و مقصد سفر بعدیتان را بیابید.
+                  <span>از تبریز و رشت تا یزد، اصفهان، شیراز و بوشهر؛ با</span>{' '}
+                  <span className="font-bold text-white">نقشه تعاملی هم‌بام</span>{' '}
+                  <span>موقعیت میزبانان را جستجو کنید و مقصد سفر بعدیتان را بیابید.</span>
                 </p>
               </div>
 
@@ -475,11 +505,15 @@ export default function HomePage() {
         <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-gradient-to-r from-[#C25E38] via-[#B8532F] to-[#A84E2D] rounded-3xl p-8 sm:p-14 text-white text-center sm:text-right flex flex-col sm:flex-row items-center justify-between gap-8 shadow-2xl relative overflow-hidden">
             <div className="space-y-3 relative z-10">
-              <h3 className="text-2xl sm:text-3xl font-black">
-                خانه تو، مقصد بعدی یک دوست؛ آماده‌ای؟
-              </h3>
+              <h2 className="text-2xl sm:text-3xl font-black">
+                <span>خانه تو، مقصد بعدی یک دوست در</span>{' '}
+                <span className="underline decoration-white/40 underline-offset-8">هم‌بام</span>؛{' '}
+                <span>آماده‌ای؟</span>
+              </h2>
               <p className="text-xs sm:text-sm text-white/90 max-w-lg leading-relaxed font-medium">
-                به جمعی بپیوند که در آن، سفر با آشنایی شروع می‌شود و با دوستی ادامه پیدا می‌کند.
+                <span>به جمعی بپیوند که در آن،</span>{' '}
+                <span className="font-bold text-white">سفر با آشنایی شروع می‌شود</span>{' '}
+                <span>و با دوستی ادامه پیدا می‌کند.</span>
               </p>
             </div>
             <button

@@ -32,8 +32,10 @@ import {
   Home,
   Compass,
   PauseCircle,
+  Flower2,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import AdminAvatarFlowerModal from '@/components/modals/AdminAvatarFlowerModal';
 import { UserProfile, HostingRequest, RequestStatus } from '@/types/database';
 import {
   getAvatarUrl,
@@ -46,7 +48,7 @@ import {
 } from '@/lib/persian-utils';
 
 export default function AdminPage() {
-  const { usersList, approveUser, rejectUser, switchUser, currentUser, deleteSingleUser, clearAllUsers, refreshUsers } = useAuth();
+  const { usersList, approveUser, rejectUser, switchUser, currentUser, deleteSingleUser, clearAllUsers, refreshUsers, refreshCurrentUser } = useAuth();
 
   // Admin Authentication State
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
@@ -156,6 +158,27 @@ export default function AdminPage() {
   const [rejectionReason, setRejectionReason] = useState<string>(
     'تصویر کارت ملی ناخواناست و مشخصات به وضوح دیده نمی‌شود.'
   );
+  const [editingAvatarUser, setEditingAvatarUser] = useState<UserProfile | null>(null);
+
+  const handleSaveFlowerAvatar = async (editedDataUrl: string) => {
+    if (!editingAvatarUser) return;
+    const target = editingAvatarUser;
+    const res = await fetch(`/api/users/${target.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar_url: editedDataUrl }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.error || 'خطا در ذخیره تصویر جدید کاربر.');
+    }
+    await refreshUsers();
+    if (currentUser?.id === target.id) {
+      await refreshCurrentUser();
+    }
+    setActionNotice(`تصویر پروفایل «${target.full_name}» با موفقیت به‌روزرسانی شد.`);
+    setTimeout(() => setActionNotice(null), 3500);
+  };
 
   const pendingCount = usersList.filter((u) => u.verification_status === 'pending').length;
   const approvedCount = usersList.filter((u) => u.verification_status === 'approved').length;
@@ -514,11 +537,21 @@ export default function AdminPage() {
                       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                         {/* User Identity & Info */}
                         <div className="flex items-start gap-4 flex-1">
-                          <img
-                            src={getAvatarUrl(user.avatar_url)}
-                            alt={user.full_name}
-                            className="w-16 h-16 rounded-2xl object-cover ring-2 ring-[#EADFD5] bg-[#F4EFEA] shrink-0"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => setEditingAvatarUser(user)}
+                            title="ویرایش عکس پروفایل و افزودن گل"
+                            className="relative group shrink-0 rounded-2xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-pink-400"
+                          >
+                            <img
+                              src={getAvatarUrl(user.avatar_url)}
+                              alt={user.full_name}
+                              className="w-16 h-16 rounded-2xl object-cover ring-2 ring-[#EADFD5] bg-[#F4EFEA]"
+                            />
+                            <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                              <Flower2 className="w-5 h-5" />
+                            </span>
+                          </button>
 
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -685,6 +718,16 @@ export default function AdminPage() {
                                 <span>رد مدارک</span>
                               </button>
                             )}
+
+                            <button
+                              type="button"
+                              onClick={() => setEditingAvatarUser(user)}
+                              title="قرار دادن گل روی تصویر پروفایل کاربر"
+                              className="px-3 py-2 bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold rounded-xl transition-colors flex items-center gap-1"
+                            >
+                              <Flower2 className="w-3.5 h-3.5" />
+                              <span>افزودن گل روی عکس</span>
+                            </button>
 
                             <button
                               onClick={() => switchUser(user.id)}
@@ -1276,6 +1319,13 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {/* Admin Flower-on-Avatar Editor Modal */}
+      <AdminAvatarFlowerModal
+        user={editingAvatarUser}
+        onClose={() => setEditingAvatarUser(null)}
+        onSave={handleSaveFlowerAvatar}
+      />
     </div>
   );
 }
