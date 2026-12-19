@@ -1,7 +1,27 @@
-import React from 'react';
-import { ShieldCheck, UserCheck, Heart, Lock, Check, Star } from 'lucide-react';
+'use client';
 
-export default function TrustSafetyShowcase() {
+import React from 'react';
+import { ShieldCheck, UserCheck, Heart, Lock, Check, Star, ArrowLeft } from 'lucide-react';
+
+interface TrustSafetyShowcaseProps {
+  isVerified?: boolean;
+  onOpenVerification?: () => void;
+}
+
+export default function TrustSafetyShowcase({
+  isVerified = false,
+  onOpenVerification,
+}: TrustSafetyShowcaseProps) {
+  const canTriggerVerification = !isVerified && Boolean(onOpenVerification);
+
+  const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!canTriggerVerification || !onOpenVerification) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onOpenVerification();
+    }
+  };
+
   return (
     <section id="trust" className="py-20 sm:py-24 bg-[#FAF8F5] border-y border-[#EADFD5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -26,7 +46,16 @@ export default function TrustSafetyShowcase() {
         {/* 2-Column Responsive Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           {/* Right Column (in RTL): Big Selfie KYC Card */}
-          <div className="lg:col-span-6 bg-white rounded-[32px] p-6 sm:p-8 lg:p-10 border border-[#EADFD5] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden">
+          <div
+            onClick={canTriggerVerification ? onOpenVerification : undefined}
+            onKeyDown={handleCardKeyDown}
+            role={canTriggerVerification ? 'button' : undefined}
+            tabIndex={canTriggerVerification ? 0 : undefined}
+            aria-label={canTriggerVerification ? 'احراز هویت سلفی با کارت ملی' : undefined}
+            className={`lg:col-span-6 bg-white rounded-[32px] p-6 sm:p-8 lg:p-10 border border-[#EADFD5] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden ${
+              canTriggerVerification ? 'cursor-pointer hover:border-[#C25E38]/40' : ''
+            }`}
+          >
             {/* Phone Mockup on left */}
             <div className="relative shrink-0 mx-auto md:mx-0">
               {/* iPhone Frame */}
@@ -83,13 +112,28 @@ export default function TrustSafetyShowcase() {
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed font-medium">
                 ارسال یک عکس سلفی همراه با کارت ملی در کنار صورت، برای تطبیق دقیق هویت و اطمینان از واقعی بودن هر پروفایل.
               </p>
+              {canTriggerVerification && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#C25E38] pt-1">
+                  <span>شروع احراز هویت</span>
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </span>
+              )}
             </div>
           </div>
 
           {/* Left Column (in RTL): 2 Stacked Cards */}
           <div className="lg:col-span-6 flex flex-col justify-between gap-6">
             {/* Top Card: National ID */}
-            <div className="bg-white rounded-[32px] p-6 sm:p-7 border border-[#EADFD5] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col-reverse sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
+            <div
+              onClick={canTriggerVerification ? onOpenVerification : undefined}
+              onKeyDown={handleCardKeyDown}
+              role={canTriggerVerification ? 'button' : undefined}
+              tabIndex={canTriggerVerification ? 0 : undefined}
+              aria-label={canTriggerVerification ? 'ثبت کد ملی و مدارک شناسایی' : undefined}
+              className={`bg-white rounded-[32px] p-6 sm:p-7 border border-[#EADFD5] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col-reverse sm:flex-row items-center justify-between gap-6 relative overflow-hidden ${
+                canTriggerVerification ? 'cursor-pointer hover:border-[#C25E38]/40' : ''
+              }`}
+            >
               {/* National ID Illustration on left */}
               <div className="relative shrink-0 flex flex-col items-center">
                 <div className="w-56 sm:w-60 rounded-2xl p-3.5 bg-gradient-to-br from-[#EEF7FC] via-[#F4F9FD] to-[#E3F0F8] border border-sky-200/80 shadow-md relative overflow-hidden text-right select-none">
@@ -158,6 +202,12 @@ export default function TrustSafetyShowcase() {
                 <p className="text-xs text-gray-600 leading-relaxed font-medium">
                   کد ملی و تصویر مدارک هویتی اعضا در سامانه ثبت و جهت امنیت جامعه و پیگیری‌های لازم نزد هم‌بام محفوظ می‌ماند.
                 </p>
+                {canTriggerVerification && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1E5647] pt-0.5">
+                    <span>ارسال مدارک هویتی</span>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  </span>
+                )}
               </div>
             </div>
 

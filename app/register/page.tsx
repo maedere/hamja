@@ -23,13 +23,17 @@ import {
   LogIn,
   HeartHandshake,
   Check,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import AvatarCropModal from '@/components/modals/AvatarCropModal';
 import { useAuth } from '@/lib/auth-context';
 import { GuestPreference, SleepingArrangement, UserRole } from '@/types/database';
 import { DEFAULT_AVATAR } from '@/lib/persian-utils';
 import { parsePersianNumber, toEnglishDigits, toPersianDigits } from '@/lib/persian-utils';
+import { readImageFileAsDataUrl } from '@/lib/image-utils';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -40,9 +44,14 @@ export default function RegisterPage() {
   // Wizard Step State (1 to 5)
   const [currentStep, setCurrentStep] = useState<number>(1);
 
-  // Avatar Upload
+  // Avatar Upload & Crop
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+
+  // Password Visibility Toggles
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
 
   // Login Form State
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -179,14 +188,16 @@ export default function RegisterPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Avatar handler
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAvatarPreview(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const rawDataUrl = await readImageFileAsDataUrl(file);
+      setCropImageSrc(rawDataUrl);
+    } catch (err: any) {
+      alert(err?.message || 'خطا در خواندن فایل تصویر.');
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -637,15 +648,25 @@ export default function RegisterPage() {
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">
                   رمز عبور
                 </label>
-                <input
-                  type="password"
-                  required
-                  dir="ltr"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(toEnglishDigits(e.target.value))}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 text-xs bg-[#FAF7F4] border border-[#EADFD5] rounded-xl outline-none focus:border-[#C25E38] font-mono text-gray-800"
-                />
+                <div className="relative">
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    dir="ltr"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(toEnglishDigits(e.target.value))}
+                    placeholder="••••••••"
+                    className="w-full pl-3.5 pr-10 py-2.5 text-xs bg-[#FAF7F4] border border-[#EADFD5] rounded-xl outline-none focus:border-[#C25E38] font-mono text-gray-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
+                    aria-label={showLoginPassword ? 'مخفی کردن رمز عبور ورود' : 'نمایش رمز عبور ورود'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 transition-colors"
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -779,15 +800,25 @@ export default function RegisterPage() {
                       <span>رمز عبور <span className="text-red-500">*</span></span>
                       <span className="text-[10px] text-gray-400">حداقل ۴ کاراکتر</span>
                     </label>
-                    <input
-                      type="password"
-                      required
-                      dir="ltr"
-                      value={password}
-                      onChange={(e) => handlePasswordChange(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showRegisterPassword ? 'text' : 'password'}
+                        required
+                        dir="ltr"
+                        value={password}
+                        onChange={(e) => handlePasswordChange(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full pl-3.5 pr-10 py-2.5 bg-[#FAF7F4] border border-[#EADFD5] rounded-xl text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#C25E38] focus:bg-white transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegisterPassword((prev) => !prev)}
+                        aria-label={showRegisterPassword ? 'مخفی کردن رمز عبور ثبت‌نام' : 'نمایش رمز عبور ثبت‌نام'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 transition-colors"
+                      >
+                        {showRegisterPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Mandatory Phone */}
@@ -1591,6 +1622,16 @@ export default function RegisterPage() {
         )}
 
       </main>
+
+      <AvatarCropModal
+        imageSrc={cropImageSrc}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={(cropped) => {
+          setAvatarPreview(cropped);
+          setCropImageSrc(null);
+        }}
+        confirmLabel="تایید کادر عکس"
+      />
 
       <Footer />
     </div>

@@ -5,7 +5,8 @@ import { X, User, Heart, Globe, Compass, Check, Plus, MapPin, Briefcase, Camera,
 import { UserProfile } from '@/types/database';
 import { useAuth } from '@/lib/auth-context';
 import { parsePersianNumber, DEFAULT_AVATAR, getAvatarUrl } from '@/lib/persian-utils';
-import { compressAvatarFile } from '@/lib/image-utils';
+import { readImageFileAsDataUrl } from '@/lib/image-utils';
+import AvatarCropModal from '@/components/modals/AvatarCropModal';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -55,6 +56,7 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [isProcessingAvatar, setIsProcessingAvatar] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -105,8 +107,8 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
     setAvatarError(null);
     setIsProcessingAvatar(true);
     try {
-      const compressed = await compressAvatarFile(file);
-      setAvatarUrl(compressed);
+      const rawDataUrl = await readImageFileAsDataUrl(file);
+      setCropImageSrc(rawDataUrl);
     } catch (err: any) {
       setAvatarError(err?.message || 'خطا در انتخاب تصویر پروفایل.');
     } finally {
@@ -672,6 +674,16 @@ export default function EditProfileModal({ isOpen, onClose }: EditProfileModalPr
           </div>
         </form>
       </div>
+
+      <AvatarCropModal
+        imageSrc={cropImageSrc}
+        onCancel={() => setCropImageSrc(null)}
+        onConfirm={(cropped) => {
+          setAvatarUrl(cropped);
+          setCropImageSrc(null);
+        }}
+        confirmLabel="تایید کادر عکس"
+      />
     </div>
   );
 }

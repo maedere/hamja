@@ -16,6 +16,7 @@ import RegisterPage from '@/app/register/page';
 import RequestsPage from '@/app/requests/page';
 import LatestHostingsStories from '@/components/home/LatestHostingsStories';
 import { drawFlowerOnCanvas } from '@/components/modals/AdminAvatarFlowerModal';
+import { renderCroppedAvatarToCanvas } from '@/components/modals/AvatarCropModal';
 import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
 import { AuthProvider } from '@/lib/auth-context';
 import { MOCK_PROFILES, INITIAL_REQUESTS } from '@/lib/mock-data';
@@ -1010,6 +1011,12 @@ describe('Hamja Components & Core Features Test Suite', () => {
     const file1 = new File(['dummy-image-bytes'], 'avatar1.png', { type: 'image/png' });
     fireEvent.change(quickUploadInput, { target: { files: [file1] } });
 
+    expect(await screen.findByText('تنظیم کادر و برش عکس پروفایل')).toBeInTheDocument();
+    expect(
+      screen.getByText(/لطفاً تصویر انتخابی با رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\) باشد/)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText('تایید و ذخیره عکس'));
+
     await waitFor(() => {
       expect(
         putPayloads.some(
@@ -1166,10 +1173,13 @@ describe('Hamja Components & Core Features Test Suite', () => {
     global.fetch = originalFetch;
   });
 
-  it('displays Islamic modesty / headscarf notice across ProfilePage, EditProfileModal, and RegisterPage Step 2', async () => {
+  it('displays modesty notice inside crop flow, opens VerificationModal on unverified badge click, and places deactivation at bottom of ProfilePage', async () => {
     const testUser = {
       ...MOCK_PROFILES[0],
       id: 'modesty-notice-user-1',
+      verification_status: 'unverified' as const,
+      is_identity_verified: false,
+      about_me: 'متن درباره من برای تست ترتیب بخش‌ها',
     };
     window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(testUser));
     window.localStorage.setItem('hamja_all_users_clean_v1', JSON.stringify([testUser]));
@@ -1211,25 +1221,32 @@ describe('Hamja Components & Core Features Test Suite', () => {
       return new Response('{}', { status: 200 });
     }) as typeof fetch;
 
-    const { unmount } = render(
+    const { unmount, container } = render(
       <AuthProvider>
         <ProfilePage />
       </AuthProvider>
     );
 
-    // Modesty notice is NOT permanently displayed on the profile card
+    // Modesty notice is NOT permanently displayed on the profile card and no pre-pick modal appears on click
     await screen.findByLabelText('تغییر عکس پروفایل');
     expect(
       screen.queryByText(/رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\)/)
     ).not.toBeInTheDocument();
 
-    // Clicking the change-avatar button opens a short modal with the modesty notice
     fireEvent.click(screen.getByLabelText('تغییر عکس پروفایل'));
-    expect(
-      await screen.findByText(/لطفاً عکس پروفایل خود را با رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\) انتخاب کنید/)
-    ).toBeInTheDocument();
-    expect(screen.getByText('متوجه شدم، انتخاب عکس')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('انصراف'));
+    expect(screen.queryByText('متوجه شدم، انتخاب عکس')).not.toBeInTheDocument();
+
+    // Deactivation section appears AFTER "درباره من" at the bottom of the profile card
+    const html = container.innerHTML;
+    expect(html.indexOf('درباره من:')).toBeGreaterThan(-1);
+    expect(html.indexOf('وضعیت فعالیت حساب (میزبان و مهمان)')).toBeGreaterThan(
+      html.indexOf('درباره من:')
+    );
+
+    // Clicking "احراز هویت نشده" badge opens VerificationModal
+    fireEvent.click(screen.getByRole('button', { name: 'احراز هویت نشده' }));
+    expect(await screen.findByText('احراز هویت و عضویت امن')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('بستن'));
 
     fireEvent.click(screen.getByText('ویرایش مشخصات'));
     expect(
@@ -1340,6 +1357,160 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(mockCtx.fill).toHaveBeenCalled();
 
     global.fetch = originalFetch;
+  });
+
+  it('opens VerificationModal from first two TrustSafetyShowcase cards on HomePage when user is not verified', async () => {
+    window.localStorage.clear();
+    const unverifiedUser = {
+      ...MOCK_PROFILES[0],
+      id: 'home-unverified-1',
+      verification_status: 'unverified' as const,
+      is_identity_verified: false,
+    };
+    let activeMockUser: typeof MOCK_PROFILES[0] = unverifiedUser;
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(unverifiedUser));
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: true, user: activeMockUser }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [activeMockUser] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const { unmount } = render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+
+    const card1 = await screen.findByRole('button', { name: 'احراز هویت سلفی با کارت ملی' });
+    fireEvent.click(card1);
+    expect(await screen.findByText('احراز هویت و عضویت امن')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('بستن'));
+
+    const card2 = screen.getByRole('button', { name: 'ثبت کد ملی و مدارک شناسایی' });
+    fireEvent.click(card2);
+    expect(await screen.findByText('احراز هویت و عضویت امن')).toBeInTheDocument();
+    unmount();
+
+    // When verified, the first two cards should not act as verification triggers
+    const verifiedUser = {
+      ...unverifiedUser,
+      verification_status: 'approved' as const,
+      is_identity_verified: true,
+    };
+    activeMockUser = verifiedUser;
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(verifiedUser));
+    render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('شروع احراز هویت')).not.toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole('button', { name: 'احراز هویت سلفی با کارت ملی' })
+    ).not.toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
+
+  it('toggles password visibility with eye icon on both Register and Login forms', async () => {
+    window.localStorage.clear();
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: false }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <RegisterPage />
+      </AuthProvider>
+    );
+
+    const regPasswordInput = screen.getByPlaceholderText('••••••••') as HTMLInputElement;
+    expect(regPasswordInput.type).toBe('password');
+    fireEvent.click(screen.getByLabelText('نمایش رمز عبور ثبت‌نام'));
+    expect(regPasswordInput.type).toBe('text');
+    fireEvent.click(screen.getByLabelText('مخفی کردن رمز عبور ثبت‌نام'));
+    expect(regPasswordInput.type).toBe('password');
+
+    // Switch to Login tab
+    fireEvent.click(screen.getByRole('button', { name: 'ورود به حساب' }));
+    const loginPasswordInput = screen.getByPlaceholderText('••••••••') as HTMLInputElement;
+    expect(loginPasswordInput.type).toBe('password');
+    fireEvent.click(screen.getByLabelText('نمایش رمز عبور ورود'));
+    expect(loginPasswordInput.type).toBe('text');
+    fireEvent.click(screen.getByLabelText('مخفی کردن رمز عبور ورود'));
+    expect(loginPasswordInput.type).toBe('password');
+
+    global.fetch = originalFetch;
+  });
+
+  it('renders cropped, zoomed, and rotated avatar to canvas cleanly via renderCroppedAvatarToCanvas', () => {
+    const mockCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      fillRect: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+      fillStyle: '',
+    } as unknown as CanvasRenderingContext2D;
+
+    const fakeImg = {} as CanvasImageSource;
+    renderCroppedAvatarToCanvas(
+      mockCtx,
+      fakeImg,
+      {
+        offsetX: 18,
+        offsetY: -12,
+        zoom: 1.5,
+        rotation: 90,
+        flipX: true,
+        stageSize: 300,
+        naturalWidth: 1200,
+        naturalHeight: 800,
+      },
+      512
+    );
+
+    expect(mockCtx.translate).toHaveBeenCalled();
+    expect(mockCtx.rotate).toHaveBeenCalledWith(Math.PI / 2);
+    expect(mockCtx.scale).toHaveBeenCalledWith(-1, 1);
+    expect(mockCtx.drawImage).toHaveBeenCalled();
   });
 });
 

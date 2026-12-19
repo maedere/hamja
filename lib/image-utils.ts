@@ -1,8 +1,4 @@
-export async function compressAvatarFile(
-  file: File,
-  maxSize = 512,
-  quality = 0.82
-): Promise<string> {
+export async function readImageFileAsDataUrl(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('لطفاً فقط فایل تصویری انتخاب کنید.');
   }
@@ -10,12 +6,20 @@ export async function compressAvatarFile(
     throw new Error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
   }
 
-  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(new Error('خطا در خواندن فایل تصویر.'));
     reader.readAsDataURL(file);
   });
+}
+
+export async function compressAvatarFile(
+  file: File,
+  maxSize = 512,
+  quality = 0.82
+): Promise<string> {
+  const rawDataUrl = await readImageFileAsDataUrl(file);
 
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return rawDataUrl;

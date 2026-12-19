@@ -37,8 +37,11 @@ import { toPersianDigits } from '@/lib/persian-utils';
 
 export default function HomePage() {
   const router = useRouter();
-  const { usersList, refreshUsers } = useAuth();
+  const { usersList, refreshUsers, currentUser } = useAuth();
   const activeUsers = usersList.filter((u) => !u.is_paused);
+  const isCurrentUserVerified = Boolean(
+    currentUser?.is_identity_verified || currentUser?.verification_status === 'approved'
+  );
   const [searchCity, setSearchCity] = useState('');
   const [hostingFilter, setHostingFilter] = useState<'all' | 'mutual' | 'host' | 'traveler'>('all');
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -496,7 +499,10 @@ export default function HomePage() {
         </section>
 
         {/* 5. Trust & Safety Section matching Approved High-fidelity Design */}
-        <TrustSafetyShowcase />
+        <TrustSafetyShowcase
+          isVerified={isCurrentUserVerified}
+          onOpenVerification={() => setShowVerifyModal(true)}
+        />
 
         {/* 6. Real Stories & Latest 5 Hostings Showcase */}
         <LatestHostingsStories />
