@@ -180,6 +180,8 @@ export default function MemberCard({ member }: MemberCardProps) {
             <img
               src={getAvatarUrl(member.avatar_url)}
               alt={member.full_name}
+              loading="lazy"
+              decoding="async"
               className="w-20 h-20 sm:w-[84px] sm:h-[84px] rounded-full object-cover ring-4 ring-white shadow-md bg-[#F4EFEA] group-hover:scale-103 transition-transform duration-300"
             />
             {member.is_identity_verified && (

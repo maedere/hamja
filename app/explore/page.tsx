@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -17,6 +17,7 @@ import {
   Users,
   Map as MapIcon,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -24,6 +25,8 @@ import MemberCard from '@/components/members/MemberCard';
 import IranMap from '@/components/explore/IranMap';
 import { useAuth } from '@/lib/auth-context';
 import { toPersianDigits } from '@/lib/persian-utils';
+
+const MEMBERS_PAGE_SIZE = 10;
 
 function ExploreContent() {
   const { usersList, refreshUsers } = useAuth();
@@ -41,7 +44,9 @@ function ExploreContent() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [selectedInterest, setSelectedInterest] = useState<string>('all');
   const [mobileTab, setMobileTab] = useState<'list' | 'map'>('list');
+  const [visibleCount, setVisibleCount] = useState(MEMBERS_PAGE_SIZE);
   const mobileMapHostsRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const interestsList = ['عکاسی', 'کتاب', 'طبیعت‌گردی', 'کوهنوردی', 'موسیقی', 'آشپزی', 'هنر', 'معماری'];
 
@@ -135,6 +140,40 @@ function ExploreContent() {
       return matchesSearch && matchesCity && matchesVerified && matchesType && matchesInterest;
     });
   }, [activeUsers, searchTerm, selectedCity, verifiedOnly, hostingType, selectedInterest]);
+
+  // Reset lazy-load batch to 10 whenever filters change
+  useEffect(() => {
+    setVisibleCount(MEMBERS_PAGE_SIZE);
+  }, [searchTerm, selectedCity, verifiedOnly, hostingType, selectedInterest]);
+
+  const visibleMembers = useMemo(
+    () => filteredMembers.slice(0, visibleCount),
+    [filteredMembers, visibleCount]
+  );
+
+  const hasMoreMembers = visibleCount < filteredMembers.length;
+
+  const loadMoreMembers = useCallback(() => {
+    setVisibleCount((prev) => Math.min(prev + MEMBERS_PAGE_SIZE, filteredMembers.length));
+  }, [filteredMembers.length]);
+
+  useEffect(() => {
+    if (!hasMoreMembers) return;
+    const target = loadMoreSentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMoreMembers();
+        }
+      },
+      { rootMargin: '200px 0px' }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMoreMembers, loadMoreMembers, mobileTab]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
@@ -433,12 +472,43 @@ function ExploreContent() {
               </span>
             </div>
 
-            {/* Members Grid */}
+            {/* Members Grid (Lazy Loaded 10 by 10) */}
             {filteredMembers.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {filteredMembers.map((member) => (
-                  <MemberCard key={member.id} member={member} />
-                ))}
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {visibleMembers.map((member) => (
+                    <MemberCard key={member.id} member={member} />
+                  ))}
+                </div>
+
+                {(hasMoreMembers || filteredMembers.length > MEMBERS_PAGE_SIZE) && (
+                  <div
+                    ref={loadMoreSentinelRef}
+                    data-testid="explore-lazy-loader"
+                    className="bg-white rounded-2xl border border-[#EADFD5] px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs"
+                  >
+                    <span className="text-xs font-bold text-gray-600">
+                      نمایش {toPersianDigits(visibleMembers.length)} از {toPersianDigits(filteredMembers.length)} عضو
+                    </span>
+
+                    {hasMoreMembers ? (
+                      <button
+                        type="button"
+                        onClick={loadMoreMembers}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FBF4F0] hover:bg-[#F3E5DC] text-[#C25E38] border border-[#C25E38]/20 text-xs font-bold transition-colors"
+                      >
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>
+                          نمایش {toPersianDigits(Math.min(MEMBERS_PAGE_SIZE, filteredMembers.length - visibleMembers.length))} عضو بعدی
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="text-xs font-semibold text-[#1E5647]">
+                        همه اعضای این فهرست نمایش داده شدند
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="bg-white rounded-3xl p-12 text-center border border-[#EADFD5] space-y-4 shadow-sm">

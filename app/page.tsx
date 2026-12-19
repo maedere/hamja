@@ -37,7 +37,7 @@ import { toPersianDigits } from '@/lib/persian-utils';
 
 export default function HomePage() {
   const router = useRouter();
-  const { usersList, refreshUsers, currentUser } = useAuth();
+  const { usersList, refreshUsers, currentUser, isLoggedIn } = useAuth();
   const activeUsers = usersList.filter((u) => !u.is_paused);
   const isCurrentUserVerified = Boolean(
     currentUser?.is_identity_verified || currentUser?.verification_status === 'approved'
@@ -114,13 +114,15 @@ export default function HomePage() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <button
-                    onClick={() => setShowVerifyModal(true)}
-                    className="px-6 py-3.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-xl hover:scale-102 active:scale-98 flex items-center gap-2 text-sm sm:text-base"
-                  >
-                    <span>عضویت رایگان در هم‌بام</span>
-                    <ArrowLeft className="w-4 h-4" />
-                  </button>
+                  {!isLoggedIn && (
+                    <button
+                      onClick={() => setShowVerifyModal(true)}
+                      className="px-6 py-3.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-xl hover:scale-102 active:scale-98 flex items-center gap-2 text-sm sm:text-base"
+                    >
+                      <span>عضویت رایگان در هم‌بام</span>
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
+                  )}
 
                   <Link
                     href="/explore"
@@ -278,7 +280,95 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 2. Three Steps Section - Ultra-Minimal Connected Flow matching approved concept */}
+        {/* 2. Featured Members Section matching Page 3 */}
+        <section className="py-20 border-t border-[#EADFD5]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-10 gap-4">
+              <div className="text-right">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBF4F0] text-[#C25E38] text-xs font-bold mb-2">
+                  <HeartHandshake className="w-3.5 h-3.5" />
+                  <span>آدم‌ها، بهترین بخش سفرند</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-[#1F2937]">
+                  <span>شاید دوست بعدی‌ات در</span>{' '}
+                  <span className="text-[#C25E38]">هم‌بام</span>{' '}
+                  <span>همین‌جاست</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <span>با</span>{' '}
+                  <span className="font-semibold text-gray-700">میزبانان و مسافران محلی</span>{' '}
+                  {isLoggedIn ? (
+                    <span>
+                      در <span className="font-semibold text-[#C25E38]">هم‌بام</span> آشنا شو.
+                    </span>
+                  ) : (
+                    <>
+                      <span>آشنا شو؛ برای دیدن پروفایل کامل و پیام‌رسانی، عضو</span>{' '}
+                      <span className="font-semibold text-[#C25E38]">هم‌بام</span>{' '}
+                      <span>شو.</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {/* Grid of 4 Members or empty state */}
+            {activeUsers.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {activeUsers.slice(0, 4).map((member) => (
+                  <MemberCard key={member.id} member={member} />
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 sm:p-14 text-center bg-white rounded-3xl border border-[#EADFD5] space-y-4 shadow-sm">
+                <div className="w-16 h-16 rounded-2xl bg-[#C25E38]/10 text-[#C25E38] flex items-center justify-center mx-auto">
+                  <UserCheck className="w-8 h-8" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base sm:text-lg font-black text-gray-800">
+                    هنوز کاربری ثبت‌نام نکرده است
+                  </h3>
+                  <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
+                    با عضویت در هم‌بام، اولین میزبان یا مسافر باشید و پروفایل خود را ثبت کنید تا جامعه هم‌بام گسترش یابد.
+                  </p>
+                </div>
+                {!isLoggedIn && (
+                  <div>
+                    <Link
+                      href="/register"
+                      className="inline-flex items-center gap-2 px-6 py-3 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-2xl shadow transition-colors"
+                    >
+                      عضویت و ثبت اولین پروفایل
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* View All Members CTA at the end of the members list */}
+            <div className="mt-8 flex justify-center">
+              <Link
+                href="/explore"
+                className="inline-flex items-center gap-2 px-7 py-3 bg-white border border-[#EADFD5] rounded-2xl text-sm font-bold text-[#C25E38] hover:bg-[#FBF4F0] transition-colors shadow-xs"
+              >
+                <span>مشاهده همه اعضا</span>
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
+            </div>
+
+            {/* Privacy Note banner matching Page 3 (hidden once logged in) */}
+            {!isLoggedIn && (
+              <div className="mt-8 p-4 rounded-2xl bg-[#F0EDE8] border border-[#EADFD5] text-center text-xs text-gray-600 flex items-center justify-center gap-2 font-medium">
+                <Lock className="w-4 h-4 text-gray-500 shrink-0" />
+                <span>
+                  برای حفظ حریم خصوصی اعضا، پروفایل کامل، نشانی خانه و پیام‌رسان پس از عضویت در هم‌بام در دسترس قرار می‌گیرد.
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Three Steps Section - Ultra-Minimal Connected Flow matching approved concept */}
         <section id="mutual" className="py-24 bg-[#F9F8F6] border-y border-[#EADFD5]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             {/* Header */}
@@ -394,78 +484,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 3. Featured Members Section matching Page 3 */}
-        <section className="py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-10 gap-4">
-              <div className="text-right">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBF4F0] text-[#C25E38] text-xs font-bold mb-2">
-                  <HeartHandshake className="w-3.5 h-3.5" />
-                  <span>آدم‌ها، بهترین بخش سفرند</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-[#1F2937]">
-                  <span>شاید دوست بعدی‌ات در</span>{' '}
-                  <span className="text-[#C25E38]">هم‌بام</span>{' '}
-                  <span>همین‌جاست</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  <span>با</span>{' '}
-                  <span className="font-semibold text-gray-700">میزبانان و مسافران محلی</span>{' '}
-                  <span>آشنا شو؛ برای دیدن پروفایل کامل و پیام‌رسانی، عضو</span>{' '}
-                  <span className="font-semibold text-[#C25E38]">هم‌بام</span>{' '}
-                  <span>شو.</span>
-                </p>
-              </div>
-              <Link
-                href="/explore"
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-[#EADFD5] rounded-2xl text-xs font-bold text-[#C25E38] hover:bg-[#FBF4F0] transition-colors shadow-xs"
-              >
-                <span>مشاهده همه اعضا</span>
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-            </div>
-
-            {/* Grid of 4 Members or empty state */}
-            {activeUsers.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {activeUsers.slice(0, 4).map((member) => (
-                  <MemberCard key={member.id} member={member} />
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 sm:p-14 text-center bg-white rounded-3xl border border-[#EADFD5] space-y-4 shadow-sm">
-                <div className="w-16 h-16 rounded-2xl bg-[#C25E38]/10 text-[#C25E38] flex items-center justify-center mx-auto">
-                  <UserCheck className="w-8 h-8" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base sm:text-lg font-black text-gray-800">
-                    هنوز کاربری ثبت‌نام نکرده است
-                  </h3>
-                  <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
-                    با عضویت در هم‌بام، اولین میزبان یا مسافر باشید و پروفایل خود را ثبت کنید تا جامعه هم‌بام گسترش یابد.
-                  </p>
-                </div>
-                <div>
-                  <Link
-                    href="/register"
-                    className="inline-flex items-center gap-2 px-6 py-3 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-2xl shadow transition-colors"
-                  >
-                    عضویت و ثبت اولین پروفایل
-                  </Link>
-                </div>
-              </div>
-            )}
-
-            {/* Privacy Note banner matching Page 3 */}
-            <div className="mt-8 p-4 rounded-2xl bg-[#F0EDE8] border border-[#EADFD5] text-center text-xs text-gray-600 flex items-center justify-center gap-2 font-medium">
-              <Lock className="w-4 h-4 text-gray-500 shrink-0" />
-              <span>
-                برای حفظ حریم خصوصی اعضا، پروفایل کامل، نشانی خانه و پیام‌رسان پس از عضویت در هم‌بام در دسترس قرار می‌گیرد.
-              </span>
-            </div>
-          </div>
-        </section>
-
         {/* 4. Interactive Map Preview Banner */}
         <section className="py-14 bg-gradient-to-r from-[#1E5647] via-[#164236] to-[#1E5647] text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -522,12 +540,14 @@ export default function HomePage() {
                 <span>و با دوستی ادامه پیدا می‌کند.</span>
               </p>
             </div>
-            <button
-              onClick={() => setShowVerifyModal(true)}
-              className="px-8 py-4 bg-white text-[#C25E38] hover:bg-gray-50 font-black rounded-2xl shadow-xl transition-all shrink-0 text-sm sm:text-base hover:scale-102 active:scale-98 relative z-10"
-            >
-              شروع عضویت رایگان ←
-            </button>
+            {!isLoggedIn && (
+              <button
+                onClick={() => setShowVerifyModal(true)}
+                className="px-8 py-4 bg-white text-[#C25E38] hover:bg-gray-50 font-black rounded-2xl shadow-xl transition-all shrink-0 text-sm sm:text-base hover:scale-102 active:scale-98 relative z-10"
+              >
+                شروع عضویت رایگان ←
+              </button>
+            )}
           </div>
         </section>
       </main>

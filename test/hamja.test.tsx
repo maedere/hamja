@@ -1512,5 +1512,167 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(mockCtx.scale).toHaveBeenCalledWith(-1, 1);
     expect(mockCtx.drawImage).toHaveBeenCalled();
   });
+
+  it('orders Featured Members above Three Steps, puts View All Members at list end, and hides signup prompts when logged in', async () => {
+    window.localStorage.clear();
+    const originalFetch = global.fetch;
+
+    const loggedUser = {
+      ...MOCK_PROFILES[0],
+      id: 'home-logged-user-1',
+      full_name: 'مائده رضایی',
+    };
+
+    let currentAuth = false;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        if (currentAuth) {
+          return new Response(JSON.stringify({ authenticated: true, user: loggedUser }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ authenticated: false, code: 'SESSION_REQUIRED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: MOCK_PROFILES }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/requests')) {
+        return new Response(JSON.stringify({ success: true, requests: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    // 1. Logged-out render
+    const { container, unmount } = render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+
+    await screen.findByText(MOCK_PROFILES[0].full_name);
+
+    const html = container.innerHTML;
+    const featuredIdx = html.indexOf('شاید دوست بعدی‌ات در');
+    const threeStepsIdx = html.indexOf('سه قدم تا یک آشنایی تازه در');
+    const firstMemberIdx = html.indexOf(MOCK_PROFILES[0].full_name);
+    const viewAllIdx = html.indexOf('مشاهده همه اعضا');
+
+    expect(featuredIdx).toBeGreaterThan(-1);
+    expect(threeStepsIdx).toBeGreaterThan(-1);
+    expect(featuredIdx).toBeLessThan(threeStepsIdx);
+    expect(viewAllIdx).toBeGreaterThan(firstMemberIdx);
+    expect(viewAllIdx).toBeLessThan(threeStepsIdx);
+
+    expect(screen.getByText('عضویت رایگان در هم‌بام')).toBeInTheDocument();
+    expect(screen.getByText(/برای دیدن پروفایل کامل و پیام‌رسانی، عضو/)).toBeInTheDocument();
+    expect(screen.getByText(/شروع عضویت رایگان/)).toBeInTheDocument();
+    unmount();
+
+    // 2. Logged-in render
+    currentAuth = true;
+    window.localStorage.setItem('hamja_current_user_clean_v1', JSON.stringify(loggedUser));
+    render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+
+    await screen.findByText('مشاهده همه اعضا');
+    expect(screen.queryByText('عضویت رایگان در هم‌بام')).not.toBeInTheDocument();
+    expect(screen.queryByText(/برای دیدن پروفایل کامل و پیام‌رسانی/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/شروع عضویت رایگان/)).not.toBeInTheDocument();
+
+    global.fetch = originalFetch;
+  });
+
+  it('lazy loads members 10 at a time in ExplorePage via IntersectionObserver and load-more button', async () => {
+    window.localStorage.clear();
+    const manyUsers = Array.from({ length: 25 }, (_, i) => ({
+      ...MOCK_PROFILES[i % MOCK_PROFILES.length],
+      id: `lazy-user-${i + 1}`,
+      username: `lazy_user_${i + 1}`,
+      full_name: `کاربر تست شماره ${i + 1}`,
+      is_paused: false,
+    }));
+
+    const originalFetch = global.fetch;
+    const originalIO = global.IntersectionObserver;
+
+    let ioCallback: IntersectionObserverCallback | null = null;
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root: Element | Document | null = null;
+      readonly rootMargin: string = '';
+      readonly thresholds: ReadonlyArray<number> = [];
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+    global.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver;
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: manyUsers }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: false, code: 'SESSION_REQUIRED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    render(
+      <AuthProvider>
+        <ExplorePage />
+      </AuthProvider>
+    );
+
+    // Initially loads first 10 members only
+    expect(await screen.findByText('کاربر تست شماره 1')).toBeInTheDocument();
+    expect(screen.getByText('کاربر تست شماره 10')).toBeInTheDocument();
+    expect(screen.queryByText('کاربر تست شماره 11')).not.toBeInTheDocument();
+    expect(screen.getByText('نمایش ۱۰ از ۲۵ عضو')).toBeInTheDocument();
+
+    // Trigger IntersectionObserver -> loads next 10 (total 20)
+    expect(ioCallback).not.toBeNull();
+    ioCallback!(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver
+    );
+
+    expect(await screen.findByText('کاربر تست شماره 20')).toBeInTheDocument();
+    expect(screen.queryByText('کاربر تست شماره 21')).not.toBeInTheDocument();
+    expect(screen.getByText('نمایش ۲۰ از ۲۵ عضو')).toBeInTheDocument();
+
+    // Click fallback button -> loads remaining 5 (total 25)
+    fireEvent.click(screen.getByRole('button', { name: /نمایش ۵ عضو بعدی/ }));
+    expect(await screen.findByText('کاربر تست شماره 25')).toBeInTheDocument();
+    expect(screen.getByText('همه اعضای این فهرست نمایش داده شدند')).toBeInTheDocument();
+
+    global.IntersectionObserver = originalIO;
+    global.fetch = originalFetch;
+  });
 });
 
