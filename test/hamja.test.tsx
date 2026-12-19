@@ -1217,9 +1217,19 @@ describe('Hamja Components & Core Features Test Suite', () => {
       </AuthProvider>
     );
 
+    // Modesty notice is NOT permanently displayed on the profile card
+    await screen.findByLabelText('تغییر عکس پروفایل');
     expect(
-      await screen.findByText(/رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\)/)
+      screen.queryByText(/رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\)/)
+    ).not.toBeInTheDocument();
+
+    // Clicking the change-avatar button opens a short modal with the modesty notice
+    fireEvent.click(screen.getByLabelText('تغییر عکس پروفایل'));
+    expect(
+      await screen.findByText(/لطفاً عکس پروفایل خود را با رعایت شئونات اسلامی \(پوشش مناسب و داشتن روسری برای بانوان\) انتخاب کنید/)
     ).toBeInTheDocument();
+    expect(screen.getByText('متوجه شدم، انتخاب عکس')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('انصراف'));
 
     fireEvent.click(screen.getByText('ویرایش مشخصات'));
     expect(

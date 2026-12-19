@@ -45,6 +45,7 @@ export default function ProfilePage() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showAvatarRulesModal, setShowAvatarRulesModal] = useState(false);
   const [showPauseConfirm, setShowPauseConfirm] = useState(false);
   const [isUpdatingPause, setIsUpdatingPause] = useState(false);
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
@@ -58,9 +59,7 @@ export default function ProfilePage() {
     try {
       const compressed = await compressAvatarFile(file);
       await updateUserProfile({ avatar_url: compressed });
-      setAvatarNotice(
-        'عکس پروفایل شما ذخیره شد. لطفاً از رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) در تصویر اطمینان حاصل کنید.'
-      );
+      setAvatarNotice('عکس پروفایل شما با موفقیت ذخیره شد.');
     } catch (err: any) {
       alert(err?.message || 'خطا در تغییر عکس پروفایل.');
     } finally {
@@ -381,7 +380,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     disabled={isUpdatingAvatar}
-                    onClick={() => avatarInputRef.current?.click()}
+                    onClick={() => setShowAvatarRulesModal(true)}
                     title="تغییر یا آپلود عکس پروفایل"
                     className="relative block rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-[#F4EFEA] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C25E38]"
                   >
@@ -404,7 +403,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     disabled={isUpdatingAvatar}
-                    onClick={() => avatarInputRef.current?.click()}
+                    onClick={() => setShowAvatarRulesModal(true)}
                     title="تغییر یا آپلود عکس پروفایل"
                     aria-label="تغییر عکس پروفایل"
                     className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-[#C25E38] hover:bg-[#A84E2D] text-white flex items-center justify-center border-2 border-white shadow-md transition-colors cursor-pointer"
@@ -496,17 +495,11 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Profile Photo Islamic Modesty Notice & Quick Upload Confirmation */}
-            <div className="mb-6 space-y-2">
-              <p className="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200 rounded-xl px-3 py-2 font-semibold leading-relaxed">
-                لطفاً عکس پروفایل خود را با رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) انتخاب کنید.
-              </p>
-              {avatarNotice && (
-                <div className="text-xs text-[#1E5647] bg-[#EBF5F1] border border-[#1E5647]/20 rounded-xl px-3 py-2 font-bold">
-                  {avatarNotice}
-                </div>
-              )}
-            </div>
+            {avatarNotice && (
+              <div className="mb-6 text-xs text-[#1E5647] bg-[#EBF5F1] border border-[#1E5647]/20 rounded-xl px-3 py-2 font-bold">
+                {avatarNotice}
+              </div>
+            )}
 
             {/* Dedicated 3-Card Stats Grid */}
             <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
@@ -911,6 +904,54 @@ export default function ProfilePage() {
         isOpen={showEditModal}
         onClose={() => setShowEditModal(false)}
       />
+
+      {/* Profile Photo Modesty Guidelines Modal */}
+      {showAvatarRulesModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-right"
+          onClick={() => setShowAvatarRulesModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 border border-[#EADFD5] shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                <Camera className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-gray-900">تغییر عکس پروفایل</h3>
+                <p className="text-[11px] text-gray-500">نکته پیش از بارگذاری تصویر</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-700 leading-relaxed bg-[#FAF7F4] border border-[#EADFD5] rounded-2xl p-3.5">
+              لطفاً عکس پروفایل خود را با رعایت شئونات اسلامی (پوشش مناسب و داشتن روسری برای بانوان) انتخاب کنید.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAvatarRulesModal(false)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAvatarRulesModal(false);
+                  avatarInputRef.current?.click();
+                }}
+                className="px-4 py-2 bg-[#C25E38] hover:bg-[#A84E2D] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>متوجه شدم، انتخاب عکس</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
