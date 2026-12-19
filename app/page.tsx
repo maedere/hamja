@@ -50,6 +50,14 @@ export default function HomePage() {
     refreshUsers();
   }, [refreshUsers]);
 
+  const handleOpenVerification = () => {
+    if (!isLoggedIn) {
+      router.push('/register?tab=login');
+      return;
+    }
+    setShowVerifyModal(true);
+  };
+
   const handleSearch = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const queryParams = new URLSearchParams();
@@ -116,7 +124,7 @@ export default function HomePage() {
                 <div className="flex flex-wrap items-center gap-4 pt-2">
                   {!isLoggedIn && (
                     <button
-                      onClick={() => setShowVerifyModal(true)}
+                      onClick={() => router.push('/register')}
                       className="px-6 py-3.5 bg-[#C25E38] hover:bg-[#A84E2D] text-white font-bold rounded-2xl shadow-md transition-all hover:shadow-xl hover:scale-102 active:scale-98 flex items-center gap-2 text-sm sm:text-base"
                     >
                       <span>عضویت رایگان در هم‌بام</span>
@@ -519,7 +527,7 @@ export default function HomePage() {
         {/* 5. Trust & Safety Section matching Approved High-fidelity Design */}
         <TrustSafetyShowcase
           isVerified={isCurrentUserVerified}
-          onOpenVerification={() => setShowVerifyModal(true)}
+          onOpenVerification={handleOpenVerification}
         />
 
         {/* 6. Real Stories & Latest 5 Hostings Showcase */}
@@ -542,7 +550,7 @@ export default function HomePage() {
             </div>
             {!isLoggedIn && (
               <button
-                onClick={() => setShowVerifyModal(true)}
+                onClick={() => router.push('/register')}
                 className="px-8 py-4 bg-white text-[#C25E38] hover:bg-gray-50 font-black rounded-2xl shadow-xl transition-all shrink-0 text-sm sm:text-base hover:scale-102 active:scale-98 relative z-10"
               >
                 شروع عضویت رایگان ←

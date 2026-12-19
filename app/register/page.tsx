@@ -41,6 +41,16 @@ export default function RegisterPage() {
 
   const [activeTab, setActiveTab] = useState<'register' | 'login'>('register');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'login') {
+      setActiveTab('login');
+    } else if (tab === 'register') {
+      setActiveTab('register');
+    }
+  }, []);
+
   // Wizard Step State (1 to 5)
   const [currentStep, setCurrentStep] = useState<number>(1);
 

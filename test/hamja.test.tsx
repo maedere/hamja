@@ -23,11 +23,12 @@ import { MOCK_PROFILES, INITIAL_REQUESTS } from '@/lib/mock-data';
 import { getInteractionCapabilities } from '@/lib/persian-utils';
 
 let mockPathname = '/';
+const mockPush = vi.fn();
 
 // Mock Next.js navigation hooks and Script
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: mockPush,
   }),
   usePathname: () => mockPathname,
   useSearchParams: () => new URLSearchParams(),
@@ -1672,6 +1673,59 @@ describe('Hamja Components & Core Features Test Suite', () => {
     expect(screen.getByText('همه اعضای این فهرست نمایش داده شدند')).toBeInTheDocument();
 
     global.IntersectionObserver = originalIO;
+    global.fetch = originalFetch;
+  });
+
+  it('redirects unauthenticated users to login page when clicking verification cards and opens Login tab via ?tab=login', async () => {
+    window.localStorage.clear();
+    mockPush.mockClear();
+
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/me') {
+        return new Response(JSON.stringify({ authenticated: false, code: 'SESSION_REQUIRED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/users') {
+        return new Response(JSON.stringify({ success: true, users: MOCK_PROFILES }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const { unmount } = render(
+      <AuthProvider>
+        <HomePage />
+      </AuthProvider>
+    );
+
+    const card1 = await screen.findByRole('button', { name: 'احراز هویت سلفی با کارت ملی' });
+    fireEvent.click(card1);
+    expect(mockPush).toHaveBeenCalledWith('/register?tab=login');
+    expect(screen.queryByText('احراز هویت و عضویت امن')).not.toBeInTheDocument();
+
+    const card2 = screen.getByRole('button', { name: 'ثبت کد ملی و مدارک شناسایی' });
+    fireEvent.click(card2);
+    expect(mockPush).toHaveBeenCalledTimes(2);
+    expect(mockPush).toHaveBeenLastCalledWith('/register?tab=login');
+    unmount();
+
+    // Verify RegisterPage opens login tab automatically when ?tab=login is in URL
+    const originalUrl = window.location.href;
+    window.history.replaceState({}, '', '/register?tab=login');
+    render(
+      <AuthProvider>
+        <RegisterPage />
+      </AuthProvider>
+    );
+    expect(await screen.findByText('ورود به حساب کاربری هم‌بام')).toBeInTheDocument();
+    window.history.replaceState({}, '', originalUrl);
+
     global.fetch = originalFetch;
   });
 });
